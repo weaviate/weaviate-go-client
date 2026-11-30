@@ -88,6 +88,23 @@ func TestDecode(t *testing.T) {
 		}
 	})
 
+	t.Run("truncate dest", func(t *testing.T) {
+		dest := []query.Object[Song]{
+			{Object: types.Object[Song]{UUID: uuid.New()}},
+			{Object: types.Object[Song]{UUID: uuid.New()}},
+			{Object: types.Object[Song]{UUID: uuid.New()}},
+			{Object: types.Object[Song]{UUID: uuid.New()}},
+		}
+
+		err := query.Decode(&r, &dest)
+		require.NoError(t, err, "decode error")
+		require.Len(t, dest, len(r.Objects), "stale objects must not remain in dest")
+
+		for i := range len(r.Objects) {
+			assert.Equal(t, r.Objects[i].Properties["title"], dest[i].Properties.Title, "title")
+		}
+	})
+
 	t.Run("nil dest", func(t *testing.T) {
 		//nolint:errcheck
 		require.NotPanics(t, func() { query.Decode[Song](&r, nil) })

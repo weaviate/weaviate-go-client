@@ -8,6 +8,7 @@ import (
 )
 
 // Decode decodes map[string]any properties of [query.Result] objects into arbitrary Go structs.
+// dest slice grows to accommodate additional elements, or is truncated if the objects array is shorter.
 func Decode[P any](r *Result, dest *[]Object[P]) error {
 	grow(&dest, len(r.Objects))
 
@@ -75,7 +76,7 @@ func decode[P any](src *Object[map[string]any], dest *Object[P]) error {
 	return nil
 }
 
-// grow ensures the slice has enough capacity to fit n items.
+// grow sizes the slice to fit n items.
 // If the pointer to the slice is nil, a new slice of size n is allocated.
 func grow[E any, S ~[]E](s **S, n int) {
 	if *s == nil {
@@ -83,4 +84,7 @@ func grow[E any, S ~[]E](s **S, n int) {
 		*s = &empty
 	}
 	**s = slices.Grow(**s, n)
+	if len(**s) > n {
+		**s = (**s)[:n]
+	}
 }

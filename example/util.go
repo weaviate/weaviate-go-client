@@ -23,10 +23,10 @@ const (
 // ConnectionParams reads host address and WCD API key from environment.
 // Panics if either of these variables is not defined.
 func ConnectionParams() (host string, apiKey string) {
-	host, hasHost := os.LookupEnv(EnvHost)
-	apiKey, hasKey := os.LookupEnv(EnvAPIKey)
-	if !hasHost || !hasKey {
-		panic(fmt.Sprintf("%q and %q must be defined", EnvHost, EnvAPIKey))
+	host = os.Getenv(EnvHost)
+	apiKey = os.Getenv(EnvAPIKey)
+	if host == "" || apiKey == "" {
+		panic(fmt.Sprintf("%q and %q must be provided", EnvHost, EnvAPIKey))
 	}
 	return
 }
