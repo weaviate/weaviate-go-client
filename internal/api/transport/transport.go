@@ -20,16 +20,17 @@ import (
 )
 
 type Config struct {
-	Scheme    string      // Scheme for request URLs, "http" or "https".
-	RESTHost  string      // Hostname of the REST host.
-	RESTPort  string      // Port number of the REST host
-	GRPCHost  string      // Hostname of the gRPC host.
-	GRPCPort  string      // Port number of the gRPC host.
-	Header    http.Header // Request headers.
-	Auth      any         // Authentication provider.
-	Timeout   Timeout     // Request timeout options.
-	KeepAlive *KeepAlive  // Keepalive configuration.
-	Version   string      // API version, e.g. "v1"
+	Scheme         string             // Scheme for request URLs, "http" or "https".
+	RESTHost       string             // Hostname of the REST host.
+	RESTPort       string             // Port number of the REST host
+	GRPCHost       string             // Hostname of the gRPC host.
+	GRPCPort       string             // Port number of the gRPC host.
+	Header         http.Header        // Request headers.
+	Auth           any                // Authentication provider.
+	Timeout        Timeout            // Request timeout options.
+	KeepAlive      *KeepAlive         // Keepalive configuration.
+	HTTPClientFunc func(*http.Client) // Custom http.Client configuration.
+	Version        string             // API version, e.g. "v1"
 }
 
 // Timeout sets client-side timeouts.
@@ -66,26 +67,27 @@ type NewFunc func(context.Context, Config) (StreamingTransport, error)
 // New creates a new [transport] instance with [transports.REST] and [transports.GRPC] handles.
 var New NewFunc = newTransport
 
-func newTransport(ctx context.Context, cfg Config) (StreamingTransport, error) {
+func newTransport(ctx context.Context, conf Config) (StreamingTransport, error) {
 	restConf := transports.RESTConfig{
-		Scheme:  cfg.Scheme,
-		Host:    cfg.RESTHost,
-		Port:    cfg.RESTPort,
-		Header:  cfg.Header,
-		Version: cfg.Version,
+		Scheme:     conf.Scheme,
+		Host:       conf.RESTHost,
+		Port:       conf.RESTPort,
+		Header:     conf.Header,
+		Version:    conf.Version,
+		ClientFunc: conf.HTTPClientFunc,
 	}
 
 	gRPCConf := transports.GRPCConfig[proto.WeaviateClient]{
-		Host:   cfg.GRPCHost,
-		Port:   cfg.GRPCPort,
-		TLS:    cfg.Scheme == "https",
-		Header: (*metadata.MD)(&cfg.Header),
+		Host:   conf.GRPCHost,
+		Port:   conf.GRPCPort,
+		TLS:    conf.Scheme == "https",
+		Header: (*metadata.MD)(&conf.Header),
 
 		NewGRPCClient: proto.NewWeaviateClient,
 	}
 
 	// unwrapTokenSource handles nil cfg.Auth correctly and returns a nil TokenSource.
-	src, err := unwrapTokenSource(ctx, cfg.Auth, transports.NewREST(restConf))
+	src, err := unwrapTokenSource(ctx, conf.Auth, transports.NewREST(restConf))
 	if err != nil {
 		return nil, fmt.Errorf("new transport: %w", err)
 	}
@@ -95,7 +97,7 @@ func newTransport(ctx context.Context, cfg Config) (StreamingTransport, error) {
 	restConf.TokenSource = src
 	gRPCConf.TokenSource = src
 
-	restConf.KeepAlive, gRPCConf.KeepAlive = cfg.KeepAlive.dialOptions()
+	restConf.KeepAlive, gRPCConf.KeepAlive = conf.KeepAlive.dialOptions()
 
 	rest := transports.NewREST(restConf)
 
@@ -121,7 +123,7 @@ func newTransport(ctx context.Context, cfg Config) (StreamingTransport, error) {
 	return &transport{
 		rest:              rest,
 		gRPC:              gRPC,
-		timeout:           cfg.Timeout,
+		timeout:           conf.Timeout,
 		MaxMessageSize:    meta.GRPCMaxMessageSize,
 		cancelTokenSource: cancelTokenSource,
 	}, nil

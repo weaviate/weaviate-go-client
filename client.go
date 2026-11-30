@@ -293,6 +293,18 @@ func WithKeepAlive(keepalive KeepAlive) Option {
 	}
 }
 
+// Modify underlying [http.Client].
+//
+// This function is called once all default configurations have been applied.
+// You may change any field in the given http.Client or set your own instance.
+// Any OAuth2 configuration should still be set via one of the options in this
+// package, as it will be applied after ClientFunc runs.
+func WithHTTPClientFunc(f func(*http.Client)) Option {
+	return func(c *config) {
+		c.HTTPClientFunc = f
+	}
+}
+
 // IsLive reports instance / cluster liveness.
 func (c *Client) IsLive(ctx context.Context) (bool, error) {
 	if err := c.transport.Do(ctx, api.IsLiveRequest, nil); err != nil {
@@ -375,16 +387,17 @@ func (ht *hybridTransport) Close() error {
 // newTransport returns an [internal.Transport] for REST and gRPC requests.
 func newTransport(ctx context.Context, c config) (*hybridTransport, error) {
 	t, err := transport.New(ctx, transport.Config{
-		Scheme:    c.Scheme,
-		RESTHost:  c.RESTHost,
-		RESTPort:  c.RESTPort,
-		GRPCHost:  c.GRPCHost,
-		GRPCPort:  c.GRPCPort,
-		Header:    c.Header,
-		Auth:      c.Auth,
-		Timeout:   c.Timeout,
-		KeepAlive: c.KeepAlive,
-		Version:   api.Version,
+		Scheme:         c.Scheme,
+		RESTHost:       c.RESTHost,
+		RESTPort:       c.RESTPort,
+		GRPCHost:       c.GRPCHost,
+		GRPCPort:       c.GRPCPort,
+		Header:         c.Header,
+		Auth:           c.Auth,
+		Timeout:        c.Timeout,
+		KeepAlive:      c.KeepAlive,
+		HTTPClientFunc: c.HTTPClientFunc,
+		Version:        api.Version,
 	})
 	if err != nil {
 		return nil, err

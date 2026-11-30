@@ -52,6 +52,7 @@ type RESTConfig struct {
 	TokenSource oauth2.TokenSource   // OAuth2 token source.
 	KeepAlive   *net.KeepAliveConfig // Keepalive configuration.
 	Version     string               // Version of the REST API.
+	ClientFunc  func(*http.Client)   // Custom http.Client configuration.
 }
 
 func (c *REST) Do(ctx context.Context, req Endpoint, dest any) error {
@@ -141,38 +142,42 @@ type REST struct {
 	header  http.Header  // Default headers.
 }
 
-func NewREST(cfg RESTConfig) *REST {
+func NewREST(conf RESTConfig) *REST {
 	baseURL := fmt.Sprintf(
 		"%s://%s:%s/%s/",
-		cfg.Scheme, cfg.Host, cfg.Port, cfg.Version,
+		conf.Scheme, conf.Host, conf.Port, conf.Version,
 	)
 
 	hc := &http.Client{}
-	if cfg.KeepAlive != nil {
+	if conf.KeepAlive != nil {
 		tr := http.DefaultTransport.(*http.Transport).Clone()
 		tr.DialContext = (&net.Dialer{
 			Timeout:         30 * time.Second,
-			KeepAliveConfig: *cfg.KeepAlive,
+			KeepAliveConfig: *conf.KeepAlive,
 		}).DialContext
 		hc.Transport = tr
 	}
 
+	if conf.ClientFunc != nil {
+		conf.ClientFunc(hc)
+	}
+
 	// Handle TokenSource config last. [oauth2.NewClient] will wrap around
 	// the current hc.Transport, which must be fully configured at that point.
-	if cfg.TokenSource != nil {
+	if conf.TokenSource != nil {
 		// Here [oauth2.NewClient] uses context exclusively as a value store,
 		// where it looks for the HTTPClient key before falling back to
 		// [http.DefaultClient]. We could get away with passing a nil context,
 		// which we won't do in case our http.Client has some configurations
 		// we want to propagate to the oauth2 client.
 		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, hc)
-		hc = oauth2.NewClient(ctx, cfg.TokenSource)
+		hc = oauth2.NewClient(ctx, conf.TokenSource)
 	}
 
 	return &REST{
 		hc:      hc,
 		baseURL: baseURL,
-		header:  cfg.Header,
+		header:  conf.Header,
 	}
 }
 

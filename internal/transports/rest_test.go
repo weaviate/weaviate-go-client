@@ -21,6 +21,40 @@ import (
 	"golang.org/x/oauth2"
 )
 
+func TestNewREST(t *testing.T) {
+	t.Run("with client func", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		t.Cleanup(srv.Close)
+
+		var rt spyRoundTripper
+
+		scheme, host, port := testkit.SchemeHostPort(t, srv)
+		tr := transports.NewREST(transports.RESTConfig{
+			Scheme: scheme,
+			Host:   host,
+			Port:   port,
+			ClientFunc: func(c *http.Client) {
+				*c = http.Client{
+					Transport: &rt,
+				}
+			},
+		})
+		require.NotNil(t, tr, "nil transport")
+
+		err := tr.Do(t.Context(), transports.StaticEndpoint(http.MethodGet, "/"), nil)
+		require.NoError(t, err, "execute request")
+
+		require.True(t, bool(rt), "custom client used")
+	})
+}
+
+type spyRoundTripper bool
+
+func (rt *spyRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	*rt = true
+	return &http.Response{StatusCode: http.StatusOK}, nil
+}
+
 func TestREST_Do(t *testing.T) {
 	contentTypeHeader := http.Header{"Content-Type": {"application/json"}}
 	defaultHeader := http.Header{"X-Default": {"a", "b"}}
