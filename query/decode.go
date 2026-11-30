@@ -8,7 +8,7 @@ import (
 )
 
 // Decode decodes map[string]any properties of [query.Result] objects into arbitrary Go structs.
-// The destination slice grows to fit additional objects or shrinks to the result size.
+// dest slice grows to accommodate additional elements, or is truncated if the objects array is shorter.
 func Decode[P any](r *Result, dest *[]Object[P]) error {
 	grow(&dest, len(r.Objects))
 
