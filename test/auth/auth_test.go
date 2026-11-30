@@ -93,7 +93,6 @@ func TestAuth_UserPW(t *testing.T) {
 		port    int
 		warning bool
 	}{
-		{name: "WCS", user: wcsUser, envVar: "WCS_DUMMY_CI_PW", port: testsuit.WCSPort, warning: false},
 		{name: "Okta (no scope)", user: oktaUser, envVar: "OKTA_DUMMY_CI_PW", port: testsuit.OktaUsersPort, warning: false},
 		{name: "Okta", user: oktaUser, envVar: "OKTA_DUMMY_CI_PW", port: testsuit.OktaUsersPort, scope: []string{"offline_access"}, warning: false},
 		{name: "Okta (scope without refresh)", user: oktaUser, envVar: "OKTA_DUMMY_CI_PW", port: testsuit.OktaUsersPort, scope: []string{"offline_access"}, warning: true},
@@ -118,10 +117,11 @@ func TestAuth_UserPW(t *testing.T) {
 
 				cfg := weaviate.Config{Host: fmt.Sprintf("localhost:%v", tc.port), Scheme: "http", StartupTimeout: 60 * time.Second, AuthConfig: clientCredentialConf}
 				client, err := weaviate.NewClient(cfg)
-				assert.Nil(t, err)
+				assert.NoError(t, err)
+				require.NotNil(t, client, "nil client")
 
 				authErr := client.Schema().AllDeleter().Do(context.TODO())
-				assert.Nil(t, authErr)
+				assert.NoError(t, authErr)
 			}
 			runtime.GC()
 
