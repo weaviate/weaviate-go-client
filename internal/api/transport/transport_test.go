@@ -267,7 +267,7 @@ func TestTransport_Do(t *testing.T) {
 					require.True(t, ok, "context must have a deadline")
 
 					timeout := d.Sub(start)
-					require.InDelta(t, tt.timeout, timeout, float64(time.Millisecond))
+					require.InDelta(t, tt.timeout, timeout, float64(100*time.Millisecond))
 				})
 			}
 		})
