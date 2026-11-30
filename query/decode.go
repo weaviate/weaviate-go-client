@@ -8,13 +8,9 @@ import (
 )
 
 // Decode decodes map[string]any properties of [query.Result] objects into arbitrary Go structs.
+// The destination slice grows to fit additional objects or shrinks to the result size.
 func Decode[P any](r *Result, dest *[]Object[P]) error {
 	grow(&dest, len(r.Objects))
-	// Reusing a destination slice from a larger result must not leave stale
-	// objects beyond the current result set.
-	if len(*dest) > len(r.Objects) {
-		*dest = (*dest)[:len(r.Objects)]
-	}
 
 	for i, obj := range r.Objects {
 		if i > len(*dest)-1 {
@@ -80,7 +76,7 @@ func decode[P any](src *Object[map[string]any], dest *Object[P]) error {
 	return nil
 }
 
-// grow ensures the slice has enough capacity to fit n items.
+// grow sizes the slice to fit n items.
 // If the pointer to the slice is nil, a new slice of size n is allocated.
 func grow[E any, S ~[]E](s **S, n int) {
 	if *s == nil {
@@ -88,4 +84,7 @@ func grow[E any, S ~[]E](s **S, n int) {
 		*s = &empty
 	}
 	**s = slices.Grow(**s, n)
+	if len(**s) > n {
+		**s = (**s)[:n]
+	}
 }

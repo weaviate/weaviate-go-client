@@ -88,10 +88,7 @@ func TestDecode(t *testing.T) {
 		}
 	})
 
-	t.Run("reuse longer dest", func(t *testing.T) {
-		// A caller may reuse the same destination slice across queries whose
-		// result sets have different sizes. Decode must shrink the slice to
-		// the current result, not leave stale objects at the tail.
+	t.Run("truncate dest", func(t *testing.T) {
 		dest := []query.Object[Song]{
 			{Object: types.Object[Song]{UUID: uuid.New()}},
 			{Object: types.Object[Song]{UUID: uuid.New()}},
