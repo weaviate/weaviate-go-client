@@ -88,6 +88,24 @@ func TestModules(t *testing.T) {
 			conf:   map[string]any{},
 		},
 		{
+			name: "multi2multivec-weaviate",
+			module: weaviate.Multi2MultiVec{
+				URL:        "example.com",
+				Model:      "multifruit",
+				ImageField: "picture",
+			},
+			conf: map[string]any{
+				"baseURL":     "example.com",
+				"model":       "multifruit",
+				"imageFields": []string{"picture"},
+			},
+		},
+		{
+			name:   "multi2multivec-weaviate",
+			module: weaviate.Multi2MultiVec{},
+			conf:   map[string]any{},
+		},
+		{
 			name: "text2vec-openai",
 			module: openai.Text2Vec{
 				Model:             "text-embedding-3-large",
