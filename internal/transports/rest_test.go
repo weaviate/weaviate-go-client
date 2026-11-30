@@ -26,7 +26,7 @@ func TestNewREST(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 		t.Cleanup(srv.Close)
 
-		var rt spyRoundTripper
+		var used spyRoundTripper
 
 		scheme, host, port := testkit.SchemeHostPort(t, srv)
 		tr := transports.NewREST(transports.RESTConfig{
@@ -35,7 +35,7 @@ func TestNewREST(t *testing.T) {
 			Port:   port,
 			ClientFunc: func(c *http.Client) {
 				*c = http.Client{
-					Transport: &rt,
+					Transport: &used,
 				}
 			},
 		})
@@ -44,7 +44,7 @@ func TestNewREST(t *testing.T) {
 		err := tr.Do(t.Context(), transports.StaticEndpoint(http.MethodGet, "/"), nil)
 		require.NoError(t, err, "execute request")
 
-		require.True(t, bool(rt), "custom client used")
+		require.True(t, bool(used), "should use custom http.Client")
 	})
 }
 
