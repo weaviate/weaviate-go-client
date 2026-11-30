@@ -196,6 +196,7 @@ func TestREST_Do(t *testing.T) {
 				Version:     version,
 				Header:      defaultHeader,
 				TokenSource: tt.src,
+				KeepAlive:   tt.keepalive,
 			})
 
 			// Act
