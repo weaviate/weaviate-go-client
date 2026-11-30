@@ -30,6 +30,7 @@ type Config struct {
 	Timeout        Timeout            // Request timeout options.
 	KeepAlive      *KeepAlive         // Keepalive configuration.
 	HTTPClientFunc func(*http.Client) // Custom http.Client configuration.
+	GRPCDialOpts   []grpc.DialOption  // User-provided gRPC connection options.
 	Version        string             // API version, e.g. "v1"
 }
 
@@ -78,10 +79,11 @@ func newTransport(ctx context.Context, conf Config) (StreamingTransport, error) 
 	}
 
 	gRPCConf := transports.GRPCConfig[proto.WeaviateClient]{
-		Host:   conf.GRPCHost,
-		Port:   conf.GRPCPort,
-		TLS:    conf.Scheme == "https",
-		Header: (*metadata.MD)(&conf.Header),
+		Host:     conf.GRPCHost,
+		Port:     conf.GRPCPort,
+		TLS:      conf.Scheme == "https",
+		Header:   (*metadata.MD)(&conf.Header),
+		DialOpts: conf.GRPCDialOpts,
 
 		NewGRPCClient: proto.NewWeaviateClient,
 	}

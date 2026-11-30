@@ -23,6 +23,7 @@ type GRPCConfig[Client any] struct {
 	TokenSource    oauth2.TokenSource          // OAuth2 token provider.
 	TLS            bool                        // If true, channel will use TLS protocol.
 	KeepAlive      *keepalive.ClientParameters // Keepalive configuration.
+	DialOpts       []grpc.DialOption           // User-provided gRPC connection options.
 
 	NewGRPCClient NewGRPCClientFunc[Client]
 }
@@ -91,6 +92,7 @@ func NewGRPC[Client any](conf GRPCConfig[Client]) (*GRPC[Client], error) {
 	if conf.KeepAlive != nil {
 		dialOpts = append(dialOpts, grpc.WithKeepaliveParams(*conf.KeepAlive))
 	}
+	dialOpts = append(dialOpts, conf.DialOpts...)
 
 	channel, err := grpc.NewClient(conf.Host+":"+conf.Port, dialOpts...)
 	if err != nil {

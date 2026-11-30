@@ -22,6 +22,7 @@ import (
 	"github.com/weaviate/weaviate-go-client/v6/replication"
 	"github.com/weaviate/weaviate-go-client/v6/tokenize"
 	"golang.org/x/oauth2"
+	"google.golang.org/grpc"
 )
 
 type Client struct {
@@ -305,6 +306,18 @@ func WithHTTPClientFunc(f func(*http.Client)) Option {
 	}
 }
 
+// Pass options to the underlying gRPC transport.
+//
+// These options will be applied last, which mean they can override
+// any configurations Weaviate client sets by default. Keep that in mind
+// and avoid passing similar configurations through [Option] and
+// [grpc.DialOption] at once.
+func WithGRPCDialOptions(options []grpc.DialOption) Option {
+	return func(c *config) {
+		c.GRPCDialOpts = append(c.GRPCDialOpts, options...)
+	}
+}
+
 // IsLive reports instance / cluster liveness.
 func (c *Client) IsLive(ctx context.Context) (bool, error) {
 	if err := c.transport.Do(ctx, api.IsLiveRequest, nil); err != nil {
@@ -386,22 +399,11 @@ func (ht *hybridTransport) Close() error {
 
 // newTransport returns an [internal.Transport] for REST and gRPC requests.
 func newTransport(ctx context.Context, c config) (*hybridTransport, error) {
-	t, err := transport.New(ctx, transport.Config{
-		Scheme:         c.Scheme,
-		RESTHost:       c.RESTHost,
-		RESTPort:       c.RESTPort,
-		GRPCHost:       c.GRPCHost,
-		GRPCPort:       c.GRPCPort,
-		Header:         c.Header,
-		Auth:           c.Auth,
-		Timeout:        c.Timeout,
-		KeepAlive:      c.KeepAlive,
-		HTTPClientFunc: c.HTTPClientFunc,
-		Version:        api.Version,
-	})
+	conf := transport.Config(c)
+	conf.Version = api.Version
+	t, err := transport.New(ctx, conf)
 	if err != nil {
 		return nil, err
 	}
-
 	return &hybridTransport{t}, nil
 }
