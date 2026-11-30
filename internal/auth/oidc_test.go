@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -151,8 +152,13 @@ func TestOIDC(t *testing.T) {
 			srv := httptest.NewServer(handler)
 			t.Cleanup(srv.Close)
 
+			var used spyRoundTripper
+			ctx := context.WithValue(t.Context(), oauth2.HTTPClient, &http.Client{
+				Transport: &used,
+			})
+
 			// Act
-			src, err := tt.ex.Exchange(t.Context(), oauth2.Config{
+			src, err := tt.ex.Exchange(ctx, oauth2.Config{
 				ClientID: "my-client",
 				Scopes:   defaultScopes,
 				Endpoint: oauth2.Endpoint{TokenURL: srv.URL},
@@ -171,6 +177,14 @@ func TestOIDC(t *testing.T) {
 			if tt.resp.ExpiresIn > 0 {
 				assert.NotZerof(t, got.Expiry, "token never expires, expected %ds", tt.resp.ExpiresIn)
 			}
+			assert.True(t, bool(used), "should use http.Client from context")
 		})
 	}
+}
+
+type spyRoundTripper bool
+
+func (rt *spyRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	*rt = true
+	return http.DefaultTransport.RoundTrip(req)
 }
