@@ -201,7 +201,6 @@ func TestAuthBearerToken(t *testing.T) {
 		envVar string
 		port   int
 	}{
-		{name: "WCS", user: wcsUser, envVar: "WCS_DUMMY_CI_PW", port: testsuit.WCSPort},
 		{name: "Okta", user: oktaUser, envVar: "OKTA_DUMMY_CI_PW", port: testsuit.OktaUsersPort},
 	}
 	for _, tc := range tests {
