@@ -7,8 +7,44 @@ import (
 	"os"
 	"time"
 
+	"github.com/weaviate/weaviate-go-client/v6"
 	"github.com/weaviate/weaviate-go-client/v6/cluster"
+	"github.com/weaviate/weaviate-go-client/v6/collections"
 )
+
+// Number of nodes in a default WCD cluster.
+const defaultNodeCount = 3
+
+// ID of this CI run.
+var ciID = time.Now().UnixNano()
+
+// Creates a new collection with ciID appended to its name. Defer drop before
+// checking the error; it's always not nil and ensures we clear up after ever run.
+func CreateCollection(ctx context.Context, c *weaviate.Client, cc collections.Collection) (h *collections.Handle, drop func(), err error) {
+	// Delete collection without CI ID in case an earlier run left it there.
+	c.Collections.Delete(ctx, cc.Name)
+
+	cc.Name = fmt.Sprintf("%s_%d", cc.Name, ciID)
+	h, err = c.Collections.Create(ctx, cc)
+	if err != nil {
+		return nil, func() {}, err
+	}
+	drop = func() { c.Collections.Delete(ctx, cc.Name) }
+
+	// Wait for collection to be created on all of the cluster's nodes.
+	evctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	err = Eventually(evctx, func(ctx context.Context) bool {
+		nodes, err := c.Cluster.ListNodes(ctx, cluster.ListNodesOptions{
+			Collection: cc.Name,
+		})
+		if err != nil {
+			log.Printf("Await collection %s: %v", cc.Name, err)
+		}
+		return len(nodes) == defaultNodeCount
+	}, 100*time.Millisecond)
+	return
+}
 
 // Catch panics for a non-nil error.
 func Catch(err error) { Assert(err == nil, err) }
@@ -47,23 +83,5 @@ func Eventually(ctx context.Context, check func(ctx context.Context) bool, inter
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-	}
-}
-
-// AwaitCollection panics if the collection is not found after d.
-func AwaitCollection(ctx context.Context, c *cluster.Client, collection string, d time.Duration) {
-	ctx, cancel := context.WithTimeout(ctx, d)
-	defer cancel()
-	err := Eventually(ctx, func(ctx context.Context) bool {
-		nodes, err := c.ListNodes(ctx, cluster.ListNodesOptions{
-			Collection: collection,
-		})
-		if err != nil {
-			log.Printf("Await collection %s: %v", collection, err)
-		}
-		return len(nodes) == 3
-	}, 100*time.Millisecond)
-	if err != nil {
-		panic("Collection " + collection + " not found after " + d.String())
 	}
 }

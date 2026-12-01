@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log"
-	"time"
 
 	"github.com/weaviate/weaviate-go-client/v6"
 	"github.com/weaviate/weaviate-go-client/v6/batch"
@@ -22,12 +21,11 @@ func main() {
 
 	log.Print("Queue https://www.youtube.com/watch?v=WmPGZuaOlq4...")
 
-	c.Collections.Delete(ctx, "Vollast")
-	h, err := c.Collections.Create(ctx, collections.Collection{
+	h, drop, err := example.CreateCollection(ctx, c, collections.Collection{
 		Name: "Vollast",
 	})
+	defer drop()
 	example.Catch(err)
-	example.AwaitCollection(ctx, c.Cluster, "Vollast", 5*time.Second)
 
 	log.Printf("Created collection %q", h.CollectionName())
 
