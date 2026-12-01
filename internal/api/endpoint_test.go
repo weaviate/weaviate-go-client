@@ -1779,6 +1779,10 @@ func TestRESTResponses(t *testing.T) {
 					testkit.RerankerModuleName: map[string]any{
 						"model": "quicksort",
 					},
+					"custom-module": map[string]any{
+						"model":      "sota3000",
+						"dimensions": 512,
+					},
 				},
 			},
 			dest: new(api.Collection),
