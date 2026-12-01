@@ -12,7 +12,6 @@ import (
 	"github.com/weaviate/weaviate-go-client/v6/internal/api/internal/gen/rest"
 	"github.com/weaviate/weaviate-go-client/v6/internal/dev"
 	"github.com/weaviate/weaviate-go-client/v6/internal/transports"
-	"github.com/weaviate/weaviate-go-client/v6/modules"
 )
 
 type (
@@ -716,24 +715,21 @@ func (c *Collection) UnmarshalJSON(data []byte) error {
 		},
 	}
 
-	for conf := class.ModuleConfig; len(conf) > 0; {
-		if name, ok := modules.Registry.Find(conf); ok {
-			if m, ok := conf[name].(map[string]any); ok {
-				module := Module{
-					Name: name,
-					Conf: m,
-				}
-				// Matching string prefixes might not be the most elegant solution,
-				// but that's much simpler than introducing new separate registries
-				// for generative and reranker modules.
-				switch {
-				case strings.HasPrefix(name, "generative-"):
-					c.Generative = &module
-				case strings.HasPrefix(name, "reranker-"):
-					c.RerankerModules = append(c.RerankerModules, module)
-				}
+	for name, raw := range class.ModuleConfig {
+		if conf, ok := raw.(map[string]any); ok {
+			module := Module{
+				Conf: conf,
+				Name: name,
 			}
-			delete(conf, name)
+			// Matching string prefixes might not be the most elegant solution,
+			// but that's much simpler than introducing new separate registries
+			// for generative and reranker modules.
+			switch {
+			case strings.HasPrefix(name, "generative-"):
+				c.Generative = &module
+			case strings.HasPrefix(name, "reranker-"):
+				c.RerankerModules = append(c.RerankerModules, module)
+			}
 		}
 	}
 
