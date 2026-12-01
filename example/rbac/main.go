@@ -31,7 +31,7 @@ func main() {
 	// Admins are an external OIDC group; an admin can modify
 	// the Emails collection.
 	c.Collections.Delete(ctx, "Emails")
-	emails, err := c.Collections.Create(ctx, collections.Collection{
+	_, err = c.Collections.Create(ctx, collections.Collection{
 		Name: "Emails",
 		Properties: []collections.Property{
 			{Name: "title", DataType: collections.DataTypeText},
@@ -39,7 +39,7 @@ func main() {
 		},
 	})
 	example.Catch(err)
-	example.AwaitCollection(ctx, emails, 5*time.Second)
+	example.AwaitCollection(ctx, c.Cluster, "Emails", 5*time.Second)
 
 	// Create admin role and assign it to "mailbox-admins" group.
 	err = c.Roles.Create(ctx, rbac.Role{

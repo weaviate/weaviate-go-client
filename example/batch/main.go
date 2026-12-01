@@ -27,7 +27,7 @@ func main() {
 		Name: "Vollast",
 	})
 	example.Catch(err)
-	example.AwaitCollection(ctx, h, 5*time.Second)
+	example.AwaitCollection(ctx, c.Cluster, "Vollast", 5*time.Second)
 
 	log.Printf("Created collection %q", h.CollectionName())
 

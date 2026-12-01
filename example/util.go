@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/weaviate/weaviate-go-client/v6/collections"
+	"github.com/weaviate/weaviate-go-client/v6/cluster"
 )
 
 // Catch panics for a non-nil error.
@@ -51,17 +51,19 @@ func Eventually(ctx context.Context, check func(ctx context.Context) bool, inter
 }
 
 // AwaitCollection panics if the collection is not found after d.
-func AwaitCollection(ctx context.Context, h *collections.Handle, d time.Duration) {
+func AwaitCollection(ctx context.Context, c *cluster.Client, collection string, d time.Duration) {
 	ctx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
 	err := Eventually(ctx, func(ctx context.Context) bool {
-		ok, err := h.Exists(ctx)
+		nodes, err := c.ListNodes(ctx, cluster.ListNodesOptions{
+			Collection: collection,
+		})
 		if err != nil {
-			log.Printf("await collection: %v", err)
+			log.Printf("Await collection %s: %v", collection, err)
 		}
-		return ok
+		return len(nodes) == 3
 	}, 100*time.Millisecond)
 	if err != nil {
-		panic("Collection " + h.CollectionName() + " not found after " + d.String())
+		panic("Collection " + collection + " not found after " + d.String())
 	}
 }

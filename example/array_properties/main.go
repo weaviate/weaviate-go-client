@@ -44,7 +44,7 @@ func main() {
 		},
 	})
 	example.Catch(err)
-	example.AwaitCollection(ctx, notes, 5*time.Second)
+	example.AwaitCollection(ctx, c.Cluster, CollectionName, 5*time.Second)
 
 	type Entry struct {
 		Tags      []string
