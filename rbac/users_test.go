@@ -212,22 +212,22 @@ func TestUsersClient_DB_Create(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
 		userID string
-		stubs  []testkit.Stub[any, api.CreateUserResponse]
+		stubs  []testkit.Stub[api.CreateUserRequest, api.CreateUserResponse]
 		want   string
 		err    testkit.Error
 	}{
 		{
 			name:   "ok",
 			userID: "john-malkovich",
-			stubs: []testkit.Stub[any, api.CreateUserResponse]{{
-				Request:  testkit.Ptr(api.CreateUserRequest("john-malkovich")),
+			stubs: []testkit.Stub[api.CreateUserRequest, api.CreateUserResponse]{{
+				Request:  &api.CreateUserRequest{ID: "john-malkovich"},
 				Response: api.CreateUserResponse{APIKey: "abracadabra"},
 			}},
 			want: "abracadabra",
 		},
 		{
 			name: "with error",
-			stubs: []testkit.Stub[any, api.CreateUserResponse]{
+			stubs: []testkit.Stub[api.CreateUserRequest, api.CreateUserResponse]{
 				{Err: testkit.ErrWhaam},
 			},
 			err: testkit.ExpectError,
@@ -388,6 +388,46 @@ func TestUsersClient_DB_RotateKey(t *testing.T) {
 			got, err := c.DB.RotateKey(t.Context(), tt.userID)
 			tt.err.Require(t, err, "request error")
 			assert.Equal(t, tt.want, got, "bad result")
+		})
+	}
+}
+
+func TestUsersClient_DB_UpdateUserExpiration(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		options rbac.UserExpirationOptions
+		stubs   []testkit.Stub[api.UpdateUserExpirationRequest, any]
+		err     testkit.Error
+	}{
+		{
+			name: "ok",
+			options: rbac.UserExpirationOptions{
+				ID:         "john-malkovich",
+				Expiration: testkit.Now,
+			},
+			stubs: []testkit.Stub[api.UpdateUserExpirationRequest, any]{{
+				Request: &api.UpdateUserExpirationRequest{
+					ID:         "john-malkovich",
+					Expiration: testkit.Now,
+				},
+			}},
+		},
+		{
+			name: "with error",
+			stubs: []testkit.Stub[api.UpdateUserExpirationRequest, any]{
+				{Err: testkit.ErrWhaam},
+			},
+			err: testkit.ExpectError,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			transport := testkit.NewTransport(t, tt.stubs)
+			c := rbac.NewUsersClient(transport)
+			require.NotNil(t, c, "nil client")
+			require.NotNil(t, c.DB, "nil DB namespace")
+
+			err := c.DB.UpdateUserExpiration(t.Context(), tt.options)
+			tt.err.Require(t, err, "request error")
 		})
 	}
 }

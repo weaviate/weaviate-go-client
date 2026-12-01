@@ -1318,10 +1318,24 @@ func TestRESTRequests(t *testing.T) {
 			wantPath:   "/authz/groups/oidc",
 		},
 		{
-			name:       "create db user",
-			req:        api.CreateUserRequest("john-malkovich"),
+			name: "create db user",
+			req: &api.CreateUserRequest{
+				ID: "john-malkovich",
+			},
 			wantMethod: http.MethodPost,
 			wantPath:   "/users/db/john-malkovich",
+		},
+		{
+			name: "create db user with expiration",
+			req: &api.CreateUserRequest{
+				ID:         "john-malkovich",
+				Expiration: testkit.Now,
+			},
+			wantMethod: http.MethodPost,
+			wantPath:   "/users/db/john-malkovich",
+			wantBody: rest.CreateUserJSONBody{
+				ExpiresAt: testkit.Now,
+			},
 		},
 		{
 			name:       "delete db user",
@@ -1352,6 +1366,29 @@ func TestRESTRequests(t *testing.T) {
 			req:        api.RotateAPIKeyRequest("john-malkovich"),
 			wantMethod: http.MethodPost,
 			wantPath:   "/users/db/john-malkovich/rotate-key",
+		},
+		{
+			name: "set db user expiry",
+			req: &api.UpdateUserExpirationRequest{
+				ID:         "john-malkovich",
+				Expiration: testkit.Now,
+			},
+			wantMethod: http.MethodPut,
+			wantPath:   "/users/db/john-malkovich/expiration",
+			wantBody: rest.SetUserExpirationJSONBody{
+				ExpiresAt: testkit.Now,
+			},
+		},
+		{
+			name: "disable db user expiry",
+			req: &api.UpdateUserExpirationRequest{
+				ID: "john-malkovich",
+			},
+			wantMethod: http.MethodPut,
+			wantPath:   "/users/db/john-malkovich/expiration",
+			wantBody: rest.SetUserExpirationJSONBody{
+				NeverExpires: true,
+			},
 		},
 		{
 			name: "get db user info",
@@ -2538,6 +2575,7 @@ func TestRESTResponses(t *testing.T) {
 				UserId:             "john-malkovich",
 				DbUserType:         rest.DBUserInfoDbUserTypeDbUser,
 				Active:             true,
+				ExpiresAt:          testkit.Now,
 				ApiKeyFirstLetters: "abc",
 				Namespace:          "n1",
 				Roles:              []string{"external"},
@@ -2547,6 +2585,7 @@ func TestRESTResponses(t *testing.T) {
 				ID:                 "john-malkovich",
 				Type:               "db_user",
 				Active:             true,
+				UserExpiresAt:      testkit.Now,
 				APIKeyFirstLetters: "abc",
 				Namespace:          "n1",
 				Roles:              []string{"external"},
@@ -2734,17 +2773,17 @@ func TestRESTResponses(t *testing.T) {
 				CanCancel:       false,
 				CancelScheduled: true,
 				DeleteScheduled: true,
-				StartedAt:       testkit.Now,
+				StartedAt:       testkit.Now.Local(),
 				Current: api.ReplicationStage{
 					State:     api.ReplicationStateFinalizing,
-					StartedAt: testkit.Now,
+					StartedAt: testkit.Now.Local(),
 				},
 				History: []api.ReplicationStage{
 					{
 						State:     api.ReplicationStateIntegrating,
-						StartedAt: testkit.Now,
+						StartedAt: testkit.Now.Local(),
 						Errors: []api.ReplicationError{
-							{Message: "Whaam!", Time: testkit.Now},
+							{Message: "Whaam!", Time: testkit.Now.Local()},
 						},
 					},
 				},
