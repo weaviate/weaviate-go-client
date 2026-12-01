@@ -821,7 +821,25 @@ type ListGroupsResponse []string
 
 // CreateUserRequest creates a new user with type [RBACKindDB].
 // Use with [CreateUserResponse].
-var CreateUserRequest = transports.IdentityEndpoint[string](http.MethodPost, "/users/db/%s")
+type CreateUserRequest struct {
+	transports.BaseEndpoint
+	ID         string
+	Expiration time.Time
+}
+
+var _ transports.Endpoint = (*CreateUserRequest)(nil)
+
+func (*CreateUserRequest) Method() string { return http.MethodPost }
+func (r *CreateUserRequest) Path() string { return transports.Path("/users/db/%s", r.ID) }
+
+func (r *CreateUserRequest) Body() any {
+	if !r.Expiration.IsZero() {
+		return rest.CreateUserJSONBody{
+			ExpiresAt: r.Expiration,
+		}
+	}
+	return nil
+}
 
 type CreateUserResponse struct {
 	APIKey string
@@ -874,6 +892,27 @@ var RotateAPIKeyRequest = transports.IdentityEndpoint[string](http.MethodPost, "
 
 type RotateAPIKeyResponse CreateUserResponse
 
+type UpdateUserExpirationRequest struct {
+	transports.BaseEndpoint
+
+	ID         string
+	Expiration time.Time
+}
+
+var _ transports.Endpoint = (*UpdateUserExpirationRequest)(nil)
+
+func (*UpdateUserExpirationRequest) Method() string { return http.MethodPut }
+func (r *UpdateUserExpirationRequest) Path() string {
+	return transports.Path("/users/db/%s/expiration", r.ID)
+}
+
+func (r *UpdateUserExpirationRequest) Body() any {
+	return rest.SetUserExpirationJSONBody{
+		ExpiresAt:    r.Expiration,
+		NeverExpires: r.Expiration.IsZero(),
+	}
+}
+
 const (
 	UserTypeDB    = "db_user"     // User created via REST API.
 	UserTypeDBEnv = "db_env_user" // User defined in the server environment.
@@ -888,6 +927,7 @@ type UserInfo struct {
 	Active             bool      // Is the user activated?
 	CreatedAt          time.Time // Creation timestamp.
 	LastUsedAt         time.Time // Latest activity timestamp.
+	UserExpiresAt      time.Time // A time past which DB user can no longer authenticate.
 	APIKeyFirstLetters string    // First letters of the user's API key.
 	Namespace          string    // Namespace this user belongs to, if any.
 	Roles              []string  // Roles assigned to this user.
@@ -915,6 +955,7 @@ func (ui *UserInfo) UnmarshalJSON(data []byte) error {
 		Active:             resp.Active,
 		CreatedAt:          resp.CreatedAt,
 		LastUsedAt:         resp.LastUsedAt,
+		UserExpiresAt:      resp.ExpiresAt,
 		APIKeyFirstLetters: resp.ApiKeyFirstLetters,
 		Namespace:          resp.Namespace,
 		Roles:              resp.Roles,

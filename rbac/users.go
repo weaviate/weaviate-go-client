@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/weaviate/weaviate-go-client/v6/internal"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api"
@@ -130,9 +131,26 @@ type (
 	OIDCUsersClient struct{ *kindClient[api.UserID] }
 )
 
+// Create a DB user without an expiration.
+//
+// Deprecated: prefer [DBUsersClient.CreateUser] with explicit options.
 func (c *DBUsersClient) Create(ctx context.Context, userID string) (string, error) {
+	return c.CreateUser(ctx, CreateUserOptions{ID: userID})
+}
+
+type CreateUserOptions struct {
+	ID         string    // User ID.
+	Expiration time.Time // Time past which the user is not able to authenticate.
+}
+
+// Create a DB user.
+func (c *DBUsersClient) CreateUser(ctx context.Context, options CreateUserOptions) (string, error) {
+	req := &api.CreateUserRequest{
+		ID:         options.ID,
+		Expiration: options.Expiration,
+	}
 	var resp api.CreateUserResponse
-	if err := c.transport.Do(ctx, api.CreateUserRequest(userID), &resp); err != nil {
+	if err := c.transport.Do(ctx, req, &resp); err != nil {
 		return "", fmt.Errorf("create db user: %w", err)
 	}
 	return resp.APIKey, nil
@@ -176,6 +194,25 @@ func (c *DBUsersClient) RotateKey(ctx context.Context, userID string) (string, e
 	return resp.APIKey, nil
 }
 
+type UserExpirationOptions struct {
+	ID         string
+	Expiration time.Time
+}
+
+// Set the time past which the user will no longer be able to authenticate.
+// To disable expiration for this user, leave Expiration option unset.
+func (c *DBUsersClient) UpdateUserExpiration(ctx context.Context, options UserExpirationOptions) error {
+	req := &api.UpdateUserExpirationRequest{
+		ID:         options.ID,
+		Expiration: options.Expiration,
+	}
+	var resp api.RotateAPIKeyResponse
+	if err := c.transport.Do(ctx, req, &resp); err != nil {
+		return fmt.Errorf("update db user expiration: %w", err)
+	}
+	return nil
+}
+
 const (
 	UserTypeDB    = api.UserTypeDB    // User created via REST API.
 	UserTypeDBEnv = api.UserTypeDBEnv // User defined in the server environment.
@@ -199,16 +236,7 @@ func (c *DBUsersClient) UserInfo(ctx context.Context, options UserInfoOptions) (
 	if err := c.transport.Do(ctx, req, &resp); err != nil {
 		return nil, fmt.Errorf("get db user info: %w", err)
 	}
-	return &UserInfo{
-		ID:                 resp.ID,
-		Type:               resp.Type,
-		Active:             resp.Active,
-		Roles:              resp.Roles,
-		APIKeyFirstLetters: resp.APIKeyFirstLetters,
-		Namespace:          resp.Namespace,
-		CreatedAt:          resp.CreatedAt,
-		LastUsedAt:         resp.LastUsedAt,
-	}, nil
+	return (*UserInfo)(&resp), nil
 }
 
 type ListUsersOptions struct {
@@ -227,16 +255,7 @@ func (c *DBUsersClient) List(ctx context.Context, options ListUsersOptions) ([]U
 
 	out := make([]UserInfo, len(resp))
 	for i, ui := range resp {
-		out[i] = UserInfo{
-			ID:                 ui.ID,
-			Type:               ui.Type,
-			Active:             ui.Active,
-			Roles:              ui.Roles,
-			APIKeyFirstLetters: ui.APIKeyFirstLetters,
-			Namespace:          ui.Namespace,
-			CreatedAt:          ui.CreatedAt,
-			LastUsedAt:         ui.LastUsedAt,
-		}
+		out[i] = UserInfo(ui)
 	}
 	return out, nil
 }
