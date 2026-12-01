@@ -89,6 +89,16 @@ func (h *Handle) Tenant() string {
 	return h.defaults.Tenant
 }
 
+// Exists check if collection that this handle points to exists. Always check the returned error,
+// as Exists may return false with both nil (collection does not exist) and non-nil errors (request failed en route).
+func (h *Handle) Exists(ctx context.Context) (bool, error) {
+	var exists api.ResourceExistsResponse
+	if err := h.transport.Do(ctx, api.GetCollectionRequest(h.CollectionName()), &exists); err != nil {
+		return false, fmt.Errorf("check collection exists: %w", err)
+	}
+	return exists.Bool(), nil
+}
+
 // Objects creates a new iterator for objects in target collection.
 // The context ctx will be used for all requests throughtout the
 // iterator's lifecycle.

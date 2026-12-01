@@ -1,8 +1,13 @@
 package example
 
 import (
+	"context"
 	"fmt"
+	"log"
 	"os"
+	"time"
+
+	"github.com/weaviate/weaviate-go-client/v6/collections"
 )
 
 // Catch panics for a non-nil error.
@@ -29,4 +34,34 @@ func ConnectionParams() (host string, apiKey string) {
 		panic(fmt.Sprintf("%q and %q must be provided", EnvHost, EnvAPIKey))
 	}
 	return
+}
+
+// Eventually calls check at interval until it returns true or context expires.
+func Eventually(ctx context.Context, check func(ctx context.Context) bool, interval time.Duration) error {
+	for c := time.Tick(interval); ; {
+		if check(ctx) {
+			return nil
+		}
+		select {
+		case <-c:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+// AwaitCollection panics if the collection is not found after d.
+func AwaitCollection(ctx context.Context, h *collections.Handle, d time.Duration) {
+	ctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	err := Eventually(ctx, func(ctx context.Context) bool {
+		ok, err := h.Exists(ctx)
+		if err != nil {
+			log.Printf("await collection: %v", err)
+		}
+		return ok
+	}, 100*time.Millisecond)
+	if err != nil {
+		panic("Collection " + h.CollectionName() + " not found after " + d.String())
+	}
 }

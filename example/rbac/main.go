@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"time"
 
 	"github.com/weaviate/weaviate-go-client/v6"
 	"github.com/weaviate/weaviate-go-client/v6/collections"
@@ -29,21 +30,16 @@ func main() {
 	// and can read/write the emails.
 	// Admins are an external OIDC group; an admin can modify
 	// the Emails collection.
-	exists, err := c.Collections.Exists(ctx, "Emails")
-	example.Catch(err)
-	if exists {
-		example.Catch(c.Collections.Delete(ctx, "Emails"))
-	}
-
-	_, err = c.Collections.Create(ctx, collections.Collection{
+	c.Collections.Delete(ctx, "Emails")
+	emails, err := c.Collections.Create(ctx, collections.Collection{
 		Name: "Emails",
 		Properties: []collections.Property{
 			{Name: "title", DataType: collections.DataTypeText},
 			{Name: "body", DataType: collections.DataTypeText},
 		},
 	})
-	defer c.Collections.Delete(ctx, "Emails")
 	example.Catch(err)
+	example.AwaitCollection(ctx, emails, 5*time.Second)
 
 	// Create admin role and assign it to "mailbox-admins" group.
 	err = c.Roles.Create(ctx, rbac.Role{

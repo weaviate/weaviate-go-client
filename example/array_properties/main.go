@@ -23,7 +23,6 @@ func main() {
 	defer c.Close()
 
 	CollectionName := "Notes"
-
 	c.Collections.Delete(ctx, CollectionName)
 	notes, err := c.Collections.Create(ctx, collections.Collection{
 		Name: CollectionName,
@@ -45,6 +44,7 @@ func main() {
 		},
 	})
 	example.Catch(err)
+	example.AwaitCollection(ctx, notes, 5*time.Second)
 
 	type Entry struct {
 		Tags      []string

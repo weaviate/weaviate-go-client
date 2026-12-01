@@ -45,6 +45,7 @@ func main() {
 		},
 	})
 	example.Catch(err)
+	example.AwaitCollection(ctx, songs, 5*time.Second)
 
 	// Insert some objects, logging the "before" and "after" counts.
 	count, err := songs.Count(ctx)
