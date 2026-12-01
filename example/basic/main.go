@@ -24,11 +24,8 @@ func main() {
 	example.Catch(err)
 	defer c.Close()
 
-	CollectionName := "Songs"
-
-	c.Collections.Delete(ctx, CollectionName)
-	songs, err := c.Collections.Create(ctx, collections.Collection{
-		Name: CollectionName,
+	songs, drop, err := example.CreateCollection(ctx, c, collections.Collection{
+		Name: "Songs",
 		Properties: []collections.Property{
 			{Name: "title", DataType: collections.DataTypeText},
 			{Name: "album", DataType: collections.DataTypeText},
@@ -44,13 +41,14 @@ func main() {
 			},
 		},
 	})
+	defer drop()
 	example.Catch(err)
 
 	// Insert some objects, logging the "before" and "after" counts.
 	count, err := songs.Count(ctx)
 	example.Catch(err)
 
-	log.Printf("collection %s has %d objects", CollectionName, count)
+	log.Printf("collection %s has %d objects", songs.CollectionName(), count)
 
 	type Song struct {
 		Title    string `json:"title"`
@@ -91,7 +89,7 @@ func main() {
 	count, err = songs.Count(ctx)
 	example.Catch(err)
 
-	log.Printf("collection %s has %d objects", CollectionName, count)
+	log.Printf("collection %s has %d objects", songs.CollectionName(), count)
 
 	// Query some objects using NearText search.
 	nt, err := songs.Query.NearText(ctx, query.NearText{

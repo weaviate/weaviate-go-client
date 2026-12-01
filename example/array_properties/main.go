@@ -22,11 +22,8 @@ func main() {
 	example.Catch(err)
 	defer c.Close()
 
-	CollectionName := "Notes"
-
-	c.Collections.Delete(ctx, CollectionName)
-	notes, err := c.Collections.Create(ctx, collections.Collection{
-		Name: CollectionName,
+	notes, drop, err := example.CreateCollection(ctx, c, collections.Collection{
+		Name: "Notes",
 		Properties: []collections.Property{
 			{Name: "tags", DataType: collections.DataTypeTextArray},
 			{Name: "flags", DataType: collections.DataTypeBoolArray},
@@ -44,6 +41,7 @@ func main() {
 			},
 		},
 	})
+	defer drop()
 	example.Catch(err)
 
 	type Entry struct {
