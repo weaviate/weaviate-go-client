@@ -21,16 +21,18 @@ func TestCompression(t *testing.T) {
 		{
 			name: "rq",
 			module: compression.RQ{
-				Bits:         1,
-				RescoreLimit: 2,
-				Cache:        true,
-				Centering:    true,
+				Bits:          1,
+				RescoreLimit:  2,
+				RescoreFactor: 3.14,
+				Cache:         true,
+				Centering:     true,
 			},
 			conf: map[string]any{
-				"bits":         1,
-				"rescoreLimit": 2,
-				"cache":        true,
-				"centering":    true,
+				"bits":          1,
+				"rescoreLimit":  2,
+				"rescoreFactor": 3.14,
+				"cache":         true,
+				"centering":     true,
 			},
 		},
 		{
@@ -41,12 +43,14 @@ func TestCompression(t *testing.T) {
 		{
 			name: "bq",
 			module: compression.BQ{
-				RescoreLimit: 1,
-				Cache:        true,
+				RescoreLimit:  1,
+				RescoreFactor: 3.14,
+				Cache:         true,
 			},
 			conf: map[string]any{
-				"rescoreLimit": 1,
-				"cache":        true,
+				"rescoreLimit":  1,
+				"rescoreFactor": 3.14,
+				"cache":         true,
 			},
 		},
 		{
@@ -60,6 +64,8 @@ func TestCompression(t *testing.T) {
 				Centroids:     1,
 				Segments:      2,
 				TrainingLimit: 3,
+				RescoreLimit:  4,
+				RescoreFactor: 3.14,
 				Encoder: compression.PQEncoder{
 					Type:         compression.PQEncoderTypeKmeans,
 					Distribution: compression.PQDistributionLogNormal,
@@ -70,6 +76,8 @@ func TestCompression(t *testing.T) {
 				"centroids":      1,
 				"segments":       2,
 				"trainingLimit":  3,
+				"rescoreLimit":   4,
+				"rescoreFactor":  3.14,
 				"bitCompression": true,
 				"encoder": map[string]any{
 					"type":         compression.PQEncoderTypeKmeans,
@@ -85,13 +93,15 @@ func TestCompression(t *testing.T) {
 		{
 			name: "sq",
 			module: compression.SQ{
-				RescoreLimit:  1,
-				TrainingLimit: 2,
+				TrainingLimit: 1,
+				RescoreLimit:  2,
+				RescoreFactor: 3.14,
 				Cache:         true,
 			},
 			conf: map[string]any{
-				"rescoreLimit":  1,
-				"trainingLimit": 2,
+				"trainingLimit": 1,
+				"rescoreLimit":  2,
+				"rescoreFactor": 3.14,
 				"cache":         true,
 			},
 		},

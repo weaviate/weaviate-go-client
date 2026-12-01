@@ -25,18 +25,20 @@ var (
 
 // Rotational quantization.
 type RQ struct {
-	Bits         int  `json:"bits,omitempty"`
-	RescoreLimit int  `json:"rescoreLimit,omitempty"`
-	Cache        bool `json:"cache,omitempty"`
-	Centering    bool `json:"centering,omitempty"`
+	Bits          int     `json:"bits,omitempty"`
+	RescoreLimit  int     `json:"rescoreLimit,omitempty"`
+	RescoreFactor float64 `json:"rescoreFactor,omitempty"`
+	Cache         bool    `json:"cache,omitempty"`
+	Centering     bool    `json:"centering,omitempty"`
 }
 
 func (RQ) Name() Type { return "rq" }
 
 // Binary quantization.
 type BQ struct {
-	RescoreLimit int  `json:"rescoreLimit,omitempty"`
-	Cache        bool `json:"cache,omitempty"`
+	RescoreLimit  int     `json:"rescoreLimit,omitempty"`
+	RescoreFactor float64 `json:"rescoreFactor,omitempty"`
+	Cache         bool    `json:"cache,omitempty"`
 }
 
 func (BQ) Name() Type { return "bq" }
@@ -46,6 +48,8 @@ type PQ struct {
 	Centroids      int       `json:"centroids,omitempty"`
 	Segments       int       `json:"segments,omitempty"`
 	TrainingLimit  int       `json:"trainingLimit,omitempty"`
+	RescoreLimit   int       `json:"rescoreLimit,omitempty"`
+	RescoreFactor  float64   `json:"rescoreFactor,omitempty"`
 	Encoder        PQEncoder `json:"encoder,omitzero"`
 	BitCompression bool      `json:"bitCompression,omitempty"`
 }
@@ -73,9 +77,10 @@ const (
 
 // Scalar quantization.
 type SQ struct {
-	RescoreLimit  int  `json:"rescoreLimit,omitempty"`
-	TrainingLimit int  `json:"trainingLimit,omitempty"`
-	Cache         bool `json:"cache,omitempty"`
+	TrainingLimit int     `json:"trainingLimit,omitempty"`
+	RescoreLimit  int     `json:"rescoreLimit,omitempty"`
+	RescoreFactor float64 `json:"rescoreFactor,omitempty"`
+	Cache         bool    `json:"cache,omitempty"`
 }
 
 func (SQ) Name() Type { return "sq" }
