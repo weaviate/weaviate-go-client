@@ -2144,6 +2144,12 @@ func TestRESTResponses(t *testing.T) {
 					{
 						"action": "manage_backups",
 						"backups": map[string]any{
+							"collection": "Artists",
+						},
+					},
+					{
+						"action": "manage_backups",
+						"backups": map[string]any{
 							"collection": "Songs",
 						},
 					},
@@ -2380,8 +2386,8 @@ func TestRESTResponses(t *testing.T) {
 						},
 					},
 					Backups: []api.BackupsPermission{
+						{Collection: "Artists", Manage: true, Read: true},
 						{Collection: "Songs", Manage: true},
-						{Collection: "Artists", Read: true},
 					},
 					Cluster: []api.ClusterPermission{{Read: true}},
 					Collections: []api.CollectionPermission{
