@@ -2773,17 +2773,17 @@ func TestRESTResponses(t *testing.T) {
 				CanCancel:       false,
 				CancelScheduled: true,
 				DeleteScheduled: true,
-				StartedAt:       testkit.Now,
+				StartedAt:       testkit.Now.Local(),
 				Current: api.ReplicationStage{
 					State:     api.ReplicationStateFinalizing,
-					StartedAt: testkit.Now,
+					StartedAt: testkit.Now.Local(),
 				},
 				History: []api.ReplicationStage{
 					{
 						State:     api.ReplicationStateIntegrating,
-						StartedAt: testkit.Now,
+						StartedAt: testkit.Now.Local(),
 						Errors: []api.ReplicationError{
-							{Message: "Whaam!", Time: testkit.Now},
+							{Message: "Whaam!", Time: testkit.Now.Local()},
 						},
 					},
 				},
