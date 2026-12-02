@@ -69,39 +69,23 @@ type NewFunc func(context.Context, Config) (StreamingTransport, error)
 var New NewFunc = newTransport
 
 func newTransport(ctx context.Context, conf Config) (StreamingTransport, error) {
-	restConf := transports.RESTConfig{
+	restKeepAlive, gRPCKeepAlive := conf.KeepAlive.dialOptions()
+
+	// tokenSources nil conf.Auth correctly and returns nil TokenSource.
+	ts := &tokenSourcer{provider: conf.Auth, expiryDelta: defaultExpiryDelta}
+	rest, err := transports.NewREST(transports.RESTConfig{
 		Scheme:     conf.Scheme,
 		Host:       conf.RESTHost,
 		Port:       conf.RESTPort,
 		Header:     conf.Header,
 		Version:    conf.Version,
 		ClientFunc: conf.HTTPClientFunc,
-	}
-
-	gRPCConf := transports.GRPCConfig[proto.WeaviateClient]{
-		Host:     conf.GRPCHost,
-		Port:     conf.GRPCPort,
-		TLS:      conf.Scheme == "https",
-		Header:   (*metadata.MD)(&conf.Header),
-		DialOpts: conf.GRPCDialOpts,
-
-		NewGRPCClient: proto.NewWeaviateClient,
-	}
-
-	// unwrapTokenSource handles nil cfg.Auth correctly and returns a nil TokenSource.
-	src, err := unwrapTokenSource(ctx, conf.Auth, transports.NewREST(restConf))
+		KeepAlive:  restKeepAlive,
+		Auth:       ts,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("new transport: %w", err)
 	}
-	if src, err = expireEarly(src); err != nil {
-		return nil, fmt.Errorf("new transport: %w", err)
-	}
-	restConf.TokenSource = src
-	gRPCConf.TokenSource = src
-
-	restConf.KeepAlive, gRPCConf.KeepAlive = conf.KeepAlive.dialOptions()
-
-	rest := transports.NewREST(restConf)
 
 	// Other client libraries ping the server at /live before requesting /meta.
 	// Since retry-on-error is meant to be implemented by the user, we can rely
@@ -111,16 +95,25 @@ func newTransport(ctx context.Context, conf Config) (StreamingTransport, error) 
 		return nil, fmt.Errorf("get instance metadata: %w", err)
 	}
 
-	gRPCConf.MaxMessageSize = meta.GRPCMaxMessageSize
-	gRPC, err := transports.NewGRPC(gRPCConf)
+	gRPC, err := transports.NewGRPC(transports.GRPCConfig[proto.WeaviateClient]{
+		Host:           conf.GRPCHost,
+		Port:           conf.GRPCPort,
+		TLS:            conf.Scheme == "https",
+		Header:         (*metadata.MD)(&conf.Header),
+		DialOpts:       conf.GRPCDialOpts,
+		KeepAlive:      gRPCKeepAlive,
+		TokenSource:    ts.src,
+		MaxMessageSize: meta.GRPCMaxMessageSize,
+		NewGRPCClient:  proto.NewWeaviateClient,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("new transport: %w", err)
 	}
 
 	// Start the refresh goroutine when all error handing is done,
-	// so that we don't accidentally leak context on early return.
+	// so that we don't accidentally leak a goroutine on early return.
 	ctx, cancelTokenSource := context.WithCancel(context.Background())
-	go tokenKeepalive(ctx, src, time.After)
+	go tokenKeepalive(ctx, ts.src, time.After)
 
 	return &transport{
 		rest:              rest,
@@ -279,43 +272,61 @@ type Exchanger interface {
 	Exchange(context.Context, oauth2.Config) (oauth2.TokenSource, error)
 }
 
-func unwrapTokenSource(ctx context.Context, provider any, rest *transports.REST) (oauth2.TokenSource, error) {
-	switch src := provider.(type) {
-	case oauth2.TokenSource:
-		return src, nil
-	case Exchanger:
-		var resp struct {
-			TokenURL string   `json:"href"`
-			ClientID string   `json:"clientId"`
-			Scopes   []string `json:"scopes"`
-		}
+// Default expiry buffer.
+const defaultExpiryDelta = 30 * time.Second
 
-		dev.AssertNotNil(rest, "rest")
+type tokenSourcer struct {
+	expiryDelta time.Duration // Token expiry buffer, see [oauth2.Token.expiryDelta].
+	provider    any           // Authentication provider.
 
-		if err := rest.Do(ctx, getOpenIDConfigRequest, &resp); err != nil {
-			return nil, fmt.Errorf("get openid configuration: %w", err)
-		}
-		return src.Exchange(ctx, oauth2.Config{
-			ClientID: resp.ClientID,
-			Scopes:   resp.Scopes,
-			Endpoint: oauth2.Endpoint{
-				TokenURL: resp.TokenURL,
-			},
-		})
-	}
-	return nil, nil
+	// src and err are set on the first call to TokenSource.
+	src oauth2.TokenSource
+	err error
 }
 
-// expireEarly returns [oauth2.TokenSource] with a 30s expiry buffer.
-func expireEarly(src oauth2.TokenSource) (oauth2.TokenSource, error) {
-	if src == nil {
-		return nil, nil
+// TokenSource must not be called concurrently.
+func (ts *tokenSourcer) TokenSource(ctx context.Context, rest *transports.REST) (oauth2.TokenSource, error) {
+	if ts.provider != nil && ts.src == nil && ts.err == nil {
+		switch provider := ts.provider.(type) {
+		case oauth2.TokenSource:
+			ts.src = provider
+		case Exchanger:
+			var resp struct {
+				TokenURL string   `json:"href"`
+				ClientID string   `json:"clientId"`
+				Scopes   []string `json:"scopes"`
+			}
+
+			dev.AssertNotNil(rest, "rest")
+			if err := rest.Do(ctx, getOpenIDConfigRequest, &resp); err != nil {
+				ts.err = fmt.Errorf("get openid configuration: %w", err)
+			} else {
+				src, err := provider.Exchange(ctx, oauth2.Config{
+					ClientID: resp.ClientID,
+					Scopes:   resp.Scopes,
+					Endpoint: oauth2.Endpoint{
+						TokenURL: resp.TokenURL,
+					},
+				})
+				if err != nil {
+					ts.err = fmt.Errorf("exchange grant: %w", err)
+				} else {
+					ts.src, ts.err = expireEarly(src, ts.expiryDelta)
+				}
+			}
+		}
 	}
+	return ts.src, ts.err
+}
+
+// expireEarly returns [oauth2.TokenSource] with an expiry buffer.
+func expireEarly(src oauth2.TokenSource, expiryDelta time.Duration) (oauth2.TokenSource, error) {
+	dev.AssertNotNil(src, "src")
 	t, err := src.Token()
 	if err != nil {
 		return nil, fmt.Errorf("get token: %w", err)
 	}
-	return oauth2.ReuseTokenSourceWithExpiry(t, src, 30*time.Second), nil
+	return oauth2.ReuseTokenSourceWithExpiry(t, src, expiryDelta), nil
 }
 
 // tokenKeepalive prevents the TokenSource from becoming stale during

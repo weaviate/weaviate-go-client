@@ -357,7 +357,7 @@ func (r *reply[Out]) UnmarshalMessage(*Out) error {
 }
 
 //nolint:errcheck
-func Test_unwrapTokenSource(t *testing.T) {
+func Test_tokenSourcer(t *testing.T) {
 	openid, err := json.Marshal(map[string]any{
 		"href":     "http://example.com",
 		"clientId": "test-client-id",
@@ -374,12 +374,13 @@ func Test_unwrapTokenSource(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	scheme, host, port := testkit.SchemeHostPort(t, srv)
-	rest := transports.NewREST(transports.RESTConfig{
+	rest, err := transports.NewREST(transports.RESTConfig{
 		Scheme:  scheme,
 		Host:    host,
 		Port:    port,
 		Version: "v0",
 	})
+	require.NoError(t, err, "new rest")
 
 	for _, tt := range []struct {
 		name string
@@ -426,7 +427,8 @@ func Test_unwrapTokenSource(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			require.NotNil(t, tt.prov, "invalid test case: nil provider func")
 
-			src, err := unwrapTokenSource(t.Context(), tt.prov(t), rest)
+			ts := tokenSourcer{provider: tt.prov(t), expiryDelta: 0}
+			src, err := ts.TokenSource(t.Context(), rest)
 			assert.NoError(t, err)
 
 			if tt.want == nil {
@@ -435,7 +437,7 @@ func Test_unwrapTokenSource(t *testing.T) {
 				require.NotNil(t, src, "nil token source")
 				tok, err := src.Token()
 				assert.NoError(t, err, "get token")
-				assert.Equal(t, tt.want, tok)
+				assert.Equal(t, tt.want, tok, "token")
 			}
 		})
 	}

@@ -2,6 +2,7 @@
 package transports_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -29,7 +30,7 @@ func TestNewREST(t *testing.T) {
 		var used spyRoundTripper
 
 		scheme, host, port := testkit.SchemeHostPort(t, srv)
-		tr := transports.NewREST(transports.RESTConfig{
+		tr, err := transports.NewREST(transports.RESTConfig{
 			Scheme: scheme,
 			Host:   host,
 			Port:   port,
@@ -39,20 +40,29 @@ func TestNewREST(t *testing.T) {
 				}
 			},
 		})
+		require.NoError(t, err, "new rest")
 		require.NotNil(t, tr, "nil transport")
 
-		err := tr.Do(t.Context(), transports.StaticEndpoint(http.MethodGet, "/"), nil)
+		err = tr.Do(t.Context(), transports.StaticEndpoint(http.MethodGet, "/"), nil)
 		require.NoError(t, err, "execute request")
 
 		require.True(t, bool(used), "should use custom http.Client")
 	})
 }
 
+// spyRoundTripper sets value to true once RoundTrip has been called.
 type spyRoundTripper bool
 
 func (rt *spyRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
 	*rt = true
 	return &http.Response{StatusCode: http.StatusOK}, nil
+}
+
+// tokenSourcer returns src.
+type tokenSourcer struct{ src oauth2.TokenSource }
+
+func (ts *tokenSourcer) TokenSource(context.Context, *transports.REST) (oauth2.TokenSource, error) {
+	return ts.src, nil
 }
 
 func TestREST_Do(t *testing.T) {
@@ -223,18 +233,20 @@ func TestREST_Do(t *testing.T) {
 			t.Cleanup(srv.Close)
 
 			scheme, host, port := testkit.SchemeHostPort(t, srv)
-			rest := transports.NewREST(transports.RESTConfig{
-				Scheme:      scheme,
-				Host:        host,
-				Port:        port,
-				Version:     version,
-				Header:      defaultHeader,
-				TokenSource: tt.src,
-				KeepAlive:   tt.keepalive,
+			rest, err := transports.NewREST(transports.RESTConfig{
+				Scheme:    scheme,
+				Host:      host,
+				Port:      port,
+				Version:   version,
+				Header:    defaultHeader,
+				Auth:      &tokenSourcer{src: tt.src},
+				KeepAlive: tt.keepalive,
 			})
+			require.NotNil(t, rest, "nil transport")
+			require.NoError(t, err, "new rest")
 
 			// Act
-			err := rest.Do(t.Context(), tt.req, &tt.dest)
+			err = rest.Do(t.Context(), tt.req, &tt.dest)
 
 			// Assert
 			tt.err.Require(t, err, "request error")
@@ -255,15 +267,17 @@ func TestREST_Do(t *testing.T) {
 		t.Cleanup(srv.Close)
 
 		scheme, host, port := testkit.SchemeHostPort(t, srv)
-		rest := transports.NewREST(transports.RESTConfig{
+		rest, err := transports.NewREST(transports.RESTConfig{
 			Scheme:  scheme,
 			Host:    host,
 			Port:    port,
 			Version: version,
 		})
+		require.NoError(t, err, "new rest")
+		require.NotNil(t, rest, "nil transport")
 
 		// Act
-		err := rest.Do(t.Context(), &endpoint{}, &dest)
+		err = rest.Do(t.Context(), &endpoint{}, &dest)
 
 		// Assert
 		require.NoError(t, err)
