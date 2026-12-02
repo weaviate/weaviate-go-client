@@ -47,7 +47,7 @@ type Request[Query any] struct {
 	Boolean []Boolean // Aggregations for boolean properties.
 	Date    []Date    // Aggregations for date properties.
 
-	TotalCount  bool        // Return total object count.
+	TotalCount  bool // Return total object count.
 	ObjectLimit int32
 	Filter      filter.Expr // Filter objects based on their properties.
 
