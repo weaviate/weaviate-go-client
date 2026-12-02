@@ -180,6 +180,7 @@ func NewREST(conf RESTConfig) (*REST, error) {
 	// the current hc.Transport, which must be fully configured at that point.
 	if conf.Auth != nil {
 		// Pass hc via context to prevent oauth2 from using http.DefaultTransport.
+		// The obtained TokenSource will continue to use the background context.
 		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, hc)
 		if ts, err := conf.Auth.TokenSource(ctx, r); err != nil {
 			return nil, err
