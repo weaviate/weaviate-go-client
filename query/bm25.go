@@ -27,6 +27,9 @@ type BM25 struct {
 	// To not return any properties, initialize this value to an empty slice explicitly.
 	ReturnProperties []string
 
+	// QueryProfile requests per-shard profiling data in the response.
+	QueryProfile bool
+
 	// Query is tokenized and the resulting keywords are searched across [QueryProeprties].
 	// Required parameter.
 	Query string
@@ -114,6 +117,7 @@ func (bm25 *BM25) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request {
 		ReturnNestedProperties: bm25.ReturnNestedProperties,
 		ReturnReferences:       bm25.ReturnReferences,
 		GroupBy:                gb,
+		QueryProfile:           bm25.QueryProfile,
 		SetSearch:              func(req *api.SearchRequest) { req.BM25 = bm25.Search() },
 		Label:                  "bm25",
 	}

@@ -27,6 +27,9 @@ type NearText struct {
 	// To not return any properties, initialize this value to an empty slice explicitly.
 	ReturnProperties []string
 
+	// QueryProfile requests per-shard profiling data in the response.
+	QueryProfile bool
+
 	// Concepts are vectorized and used and the actual target for the similarity search.
 	// Required parameter.
 	Concepts []string
@@ -117,6 +120,7 @@ func (nt *NearText) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request {
 		ReturnNestedProperties: nt.ReturnNestedProperties,
 		ReturnReferences:       nt.ReturnReferences,
 		GroupBy:                gb,
+		QueryProfile:           nt.QueryProfile,
 		SetSearch:              func(req *api.SearchRequest) { req.NearText = nt.Search() },
 		Label:                  "near text",
 	}

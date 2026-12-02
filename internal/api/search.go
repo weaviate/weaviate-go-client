@@ -31,6 +31,7 @@ type SearchRequest struct {
 	ReturnVectors    []string
 	ReturnMetadata   ReturnMetadata
 	GroupBy          *GroupBy
+	QueryProfile     bool
 
 	NearVector *NearVector
 	NearObject *NearObject
@@ -336,6 +337,7 @@ func (r *SearchRequest) MarshalMessage() (*proto.SearchRequest, error) {
 			LastUpdateTimeUnix: r.ReturnMetadata.LastUpdateAt,
 			Score:              r.ReturnMetadata.Score,
 			ExplainScore:       r.ReturnMetadata.ExplainScore,
+			QueryProfile:       r.QueryProfile,
 		},
 		Properties: new(proto.PropertiesRequest),
 		Generative: marshalGenerateRequest(r.Generate),
@@ -1000,7 +1002,22 @@ type SearchResponse struct {
 	Results        []Object
 	GroupByResults []Group
 	Generative     TaskOutput
+	QueryProfile   *QueryProfile
 }
+
+type (
+	QueryProfile struct {
+		Shards []ShardProfile
+	}
+	ShardProfile struct {
+		Name     string
+		Node     string
+		Searches map[string]SearchProfile
+	}
+	SearchProfile struct {
+		Details map[string]string
+	}
+)
 
 var _ transport.MessageUnmarshaler[proto.SearchReply] = (*SearchResponse)(nil)
 
@@ -1095,11 +1112,37 @@ func (r *SearchResponse) UnmarshalMessage(reply *proto.SearchReply) error {
 		}
 	}
 
+	var profile *QueryProfile
+	if qp := reply.GetQueryProfile(); qp != nil {
+		shards := make([]ShardProfile, 0, len(qp.GetShards()))
+		for _, shard := range qp.GetShards() {
+			if shard == nil {
+				continue
+			}
+			dev.AssertNotNil(shard, "shard")
+
+			searches := make(map[string]SearchProfile, len(shard.GetSearches()))
+			for name, search := range shard.GetSearches() {
+				if search == nil {
+					continue
+				}
+				searches[name] = SearchProfile{Details: search.GetDetails()}
+			}
+			shards = append(shards, ShardProfile{
+				Name:     shard.GetName(),
+				Node:     shard.GetNode(),
+				Searches: searches,
+			})
+		}
+		profile = &QueryProfile{Shards: shards}
+	}
+
 	*r = SearchResponse{
 		Took:           durationFromSeconds(reply.Took),
 		Results:        objects,
 		GroupByResults: groups,
 		Generative:     generative,
+		QueryProfile:   profile,
 	}
 	return nil
 }

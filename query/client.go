@@ -51,6 +51,9 @@ type (
 		ObjectLimit    int32  // Maximum number of objects per group.
 		NumberOfGroups int32  // Maximum number of groups to return.
 	}
+	QueryProfile  = api.QueryProfile
+	ShardProfile  = api.ShardProfile
+	SearchProfile = api.SearchProfile
 )
 
 type NestedProperty struct {
@@ -85,8 +88,9 @@ type (
 )
 
 type Result struct {
-	Took    time.Duration
-	Objects []Object[map[string]any]
+	Took         time.Duration
+	Objects      []Object[map[string]any]
+	QueryProfile *QueryProfile // Per-shard profiling data. Nil unless requested via the QueryProfile option.
 }
 
 type Object[T any] struct {
@@ -102,9 +106,10 @@ type Metadata struct {
 }
 
 type GroupByResult struct {
-	Took    time.Duration
-	Objects []GroupObject[map[string]any]
-	Groups  map[string]Group[map[string]any]
+	Took         time.Duration
+	Objects      []GroupObject[map[string]any]
+	Groups       map[string]Group[map[string]any]
+	QueryProfile *QueryProfile
 }
 
 type Group[T any] struct {
@@ -135,6 +140,7 @@ type Request struct {
 	ReturnNestedProperties []NestedProperty
 	ReturnProperties       []string
 	GroupBy                *GroupBy
+	QueryProfile           bool
 	SetSearch              func(*api.SearchRequest)
 	Label                  string
 }
@@ -173,9 +179,10 @@ func query(ctx context.Context, t internal.Transport, r Request) (*Result, error
 			}
 		}
 		internal.SetContextValue(ctx, groupByResultKey, &GroupByResult{
-			Took:    resp.Took,
-			Groups:  groups,
-			Objects: objects,
+			Took:         resp.Took,
+			Groups:       groups,
+			Objects:      objects,
+			QueryProfile: resp.QueryProfile,
 		})
 		return nil, nil
 	}
@@ -184,7 +191,7 @@ func query(ctx context.Context, t internal.Transport, r Request) (*Result, error
 	for _, obj := range resp.Results {
 		objects = append(objects, UnmarshalObject(&obj))
 	}
-	return &Result{Took: resp.Took, Objects: objects}, nil
+	return &Result{Took: resp.Took, Objects: objects, QueryProfile: resp.QueryProfile}, nil
 }
 
 func marshalReturnProperties(properties []string, nested []NestedProperty) []api.ReturnProperty {
@@ -280,6 +287,7 @@ func (r *Request) Marshal() *api.SearchRequest {
 		ReturnMetadata:   api.ReturnMetadata(r.ReturnMetadata),
 		ReturnProperties: marshalReturnProperties(r.ReturnProperties, r.ReturnNestedProperties),
 		ReturnReferences: marshalReturnReferences(r.ReturnReferences),
+		QueryProfile:     r.QueryProfile,
 	}
 
 	for i := range r.Sort {

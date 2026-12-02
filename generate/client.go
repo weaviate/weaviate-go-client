@@ -75,9 +75,10 @@ type (
 )
 
 type Result struct {
-	Took       time.Duration
-	Objects    []Object[map[string]any]
-	Generative TaskOutput // Generative search summary.
+	Took         time.Duration
+	Objects      []Object[map[string]any]
+	Generative   TaskOutput // Generative search summary.
+	QueryProfile *query.QueryProfile
 }
 
 type Object[T any] struct {
@@ -86,10 +87,11 @@ type Object[T any] struct {
 }
 
 type GroupByResult struct {
-	Took       time.Duration
-	Objects    []GroupObject[map[string]any]
-	Groups     map[string]Group[map[string]any]
-	Generative TaskOutput // Generative search summary.
+	Took         time.Duration
+	Objects      []GroupObject[map[string]any]
+	Groups       map[string]Group[map[string]any]
+	Generative   TaskOutput // Generative search summary.
+	QueryProfile *query.QueryProfile
 }
 
 type Group[T any] struct {
@@ -173,9 +175,10 @@ func generate[Q Query](ctx context.Context, t internal.Transport, rd api.Request
 			}
 		}
 		internal.SetContextValue(ctx, groupByResultKey, &GroupByResult{
-			Took:    resp.Took,
-			Groups:  groups,
-			Objects: objects,
+			Took:         resp.Took,
+			Groups:       groups,
+			Objects:      objects,
+			QueryProfile: resp.QueryProfile,
 		})
 		return nil, nil
 	}
@@ -191,6 +194,7 @@ func generate[Q Query](ctx context.Context, t internal.Transport, rd api.Request
 			Text:      resp.Generative.Text,
 			DebugInfo: DebugInfo(resp.Generative.DebugInfo),
 		},
+		QueryProfile: resp.QueryProfile,
 	}, nil
 }
 
