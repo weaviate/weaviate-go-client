@@ -43,15 +43,25 @@ type StatusAccepter interface {
 	AcceptStatus(code int) bool
 }
 
+// TokenSourcer creates a new [oauth2.TokenSource].
+// ctx will contain a [http.Client] under [oauth2.HTTPClient] key,
+// which implementors must pass on to the returned TokenSource
+// after stripping it off a deadline via [context.WithoutCancel].
+type TokenSourcer interface {
+	// May return a nil TokenSource to skip OAuth2.
+	TokenSource(context.Context, *REST) (oauth2.TokenSource, error)
+}
+
 // Config options for [REST].
 type RESTConfig struct {
-	Scheme      string               // Scheme for request URLs, "http" or "https".
-	Host        string               // Hostname of the REST host.
-	Port        string               // Port number of the REST host
-	Header      http.Header          // Headers added with each request.
-	TokenSource oauth2.TokenSource   // OAuth2 token source.
-	KeepAlive   *net.KeepAliveConfig // Keepalive configuration.
-	Version     string               // Version of the REST API.
+	Scheme     string               // Scheme for request URLs, "http" or "https".
+	Host       string               // Hostname of the REST host.
+	Port       string               // Port number of the REST host
+	Header     http.Header          // Headers added with each request.
+	Auth       TokenSourcer         // Authentication provider.
+	KeepAlive  *net.KeepAliveConfig // Keepalive configuration.
+	Version    string               // Version of the REST API.
+	ClientFunc func(*http.Client)   // Custom http.Client configuration.
 }
 
 func (c *REST) Do(ctx context.Context, req Endpoint, dest any) error {
@@ -141,39 +151,45 @@ type REST struct {
 	header  http.Header  // Default headers.
 }
 
-func NewREST(cfg RESTConfig) *REST {
+func NewREST(ctx context.Context, conf RESTConfig) (*REST, error) {
 	baseURL := fmt.Sprintf(
 		"%s://%s:%s/%s/",
-		cfg.Scheme, cfg.Host, cfg.Port, cfg.Version,
+		conf.Scheme, conf.Host, conf.Port, conf.Version,
 	)
 
 	hc := &http.Client{}
-	if cfg.KeepAlive != nil {
+	if conf.KeepAlive != nil {
 		tr := http.DefaultTransport.(*http.Transport).Clone()
 		tr.DialContext = (&net.Dialer{
 			Timeout:         30 * time.Second,
-			KeepAliveConfig: *cfg.KeepAlive,
+			KeepAliveConfig: *conf.KeepAlive,
 		}).DialContext
 		hc.Transport = tr
 	}
 
-	// Handle TokenSource config last. [oauth2.NewClient] will wrap around
-	// the current hc.Transport, which must be fully configured at that point.
-	if cfg.TokenSource != nil {
-		// Here [oauth2.NewClient] uses context exclusively as a value store,
-		// where it looks for the HTTPClient key before falling back to
-		// [http.DefaultClient]. We could get away with passing a nil context,
-		// which we won't do in case our http.Client has some configurations
-		// we want to propagate to the oauth2 client.
-		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, hc)
-		hc = oauth2.NewClient(ctx, cfg.TokenSource)
+	if conf.ClientFunc != nil {
+		conf.ClientFunc(hc)
 	}
 
-	return &REST{
+	r := &REST{
 		hc:      hc,
 		baseURL: baseURL,
-		header:  cfg.Header,
+		header:  conf.Header,
 	}
+
+	// Handle TokenSource config last. [oauth2.NewClient] will wrap around
+	// the current hc.Transport, which must be fully configured at that point.
+	if conf.Auth != nil {
+		// Pass hc via context to prevent oauth2 from using http.DefaultTransport.
+		ctx := context.WithValue(ctx, oauth2.HTTPClient, hc)
+		if ts, err := conf.Auth.TokenSource(ctx, r); err != nil {
+			return nil, err
+		} else if ts != nil {
+			r.hc = oauth2.NewClient(ctx, ts)
+		}
+	}
+
+	return r, nil
 }
 
 // HTTPError is returned if the response has an error HTTP status code.
