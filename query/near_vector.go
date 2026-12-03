@@ -27,9 +27,6 @@ type NearVector struct {
 	// To not return any properties, initialize this value to an empty slice explicitly.
 	ReturnProperties []string
 
-	// QueryProfile requests per-shard profiling data in the response.
-	QueryProfile bool
-
 	// Target vector or a combination of multiple vector targets. Required parameter.
 	// See [MultiVectorTarget] for examples of providing multiple targets.
 	Target VectorTarget
@@ -90,7 +87,6 @@ func (nv *NearVector) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request 
 		ReturnNestedProperties: nv.ReturnNestedProperties,
 		ReturnReferences:       nv.ReturnReferences,
 		GroupBy:                gb,
-		QueryProfile:           nv.QueryProfile,
 		SetSearch:              func(req *api.SearchRequest) { req.NearVector = nv.Search() },
 		Label:                  "near vector",
 	}

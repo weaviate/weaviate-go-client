@@ -124,21 +124,21 @@ func TestOverAll(t *testing.T) {
 		{
 			name: "query profile",
 			nv: query.OverAll{
-				QueryProfile: true,
+				ReturnMetadata: query.ReturnMetadata{QueryProfile: true},
 			},
 			stubs: []testkit.Stub[api.SearchRequest, api.SearchResponse]{
 				{
 					Request: &api.SearchRequest{
 						RequestDefaults: rd,
-						QueryProfile:    true,
+						ReturnMetadata:  api.ReturnMetadata{QueryProfile: true},
 					},
 					Response: api.SearchResponse{
 						QueryProfile: &api.QueryProfile{
-							Shards: []api.ShardProfile{
+							Shards: []api.ShardQueryProfile{
 								{
 									Name: "shard-1",
 									Node: "node-1",
-									Searches: map[string]api.SearchProfile{
+									Searches: map[string]api.SearchQueryProfile{
 										"vector": {
 											Details: map[string]string{
 												"total_took":         "15.234ms",
@@ -153,7 +153,7 @@ func TestOverAll(t *testing.T) {
 				},
 			},
 			want: &query.Result{
-				QueryProfile: &query.QueryProfile{
+				QueryProfile: query.Profile{
 					Shards: []query.ShardProfile{
 						{
 							Name: "shard-1",

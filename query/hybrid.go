@@ -27,9 +27,6 @@ type Hybrid struct {
 	// To not return any properties, initialize this value to an empty slice explicitly.
 	ReturnProperties []string
 
-	// QueryProfile requests per-shard profiling data in the response.
-	QueryProfile bool
-
 	// Keyword-based search query. Required parameter.
 	Query string
 
@@ -114,7 +111,6 @@ func (h *Hybrid) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request {
 		ReturnNestedProperties: h.ReturnNestedProperties,
 		ReturnReferences:       h.ReturnReferences,
 		GroupBy:                gb,
-		QueryProfile:           h.QueryProfile,
 		SetSearch:              func(req *api.SearchRequest) { req.Hybrid = h.Search() },
 		Label:                  "hybrid",
 	}

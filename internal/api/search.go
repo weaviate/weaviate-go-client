@@ -31,7 +31,6 @@ type SearchRequest struct {
 	ReturnVectors    []string
 	ReturnMetadata   ReturnMetadata
 	GroupBy          *GroupBy
-	QueryProfile     bool
 
 	NearVector *NearVector
 	NearObject *NearObject
@@ -67,6 +66,7 @@ type (
 		Certainty    bool
 		Score        bool
 		ExplainScore bool
+		QueryProfile bool
 	}
 	ReturnProperty struct {
 		Name             string
@@ -337,7 +337,7 @@ func (r *SearchRequest) MarshalMessage() (*proto.SearchRequest, error) {
 			LastUpdateTimeUnix: r.ReturnMetadata.LastUpdateAt,
 			Score:              r.ReturnMetadata.Score,
 			ExplainScore:       r.ReturnMetadata.ExplainScore,
-			QueryProfile:       r.QueryProfile,
+			QueryProfile:       r.ReturnMetadata.QueryProfile,
 		},
 		Properties: new(proto.PropertiesRequest),
 		Generative: marshalGenerateRequest(r.Generate),
@@ -1007,14 +1007,14 @@ type SearchResponse struct {
 
 type (
 	QueryProfile struct {
-		Shards []ShardProfile
+		Shards []ShardQueryProfile
 	}
-	ShardProfile struct {
+	ShardQueryProfile struct {
 		Name     string
 		Node     string
-		Searches map[string]SearchProfile
+		Searches map[string]SearchQueryProfile
 	}
-	SearchProfile struct {
+	SearchQueryProfile struct {
 		Details map[string]string
 	}
 )
@@ -1114,21 +1114,18 @@ func (r *SearchResponse) UnmarshalMessage(reply *proto.SearchReply) error {
 
 	var profile *QueryProfile
 	if qp := reply.GetQueryProfile(); qp != nil {
-		shards := make([]ShardProfile, 0, len(qp.GetShards()))
+		shards := make([]ShardQueryProfile, 0, len(qp.GetShards()))
 		for _, shard := range qp.GetShards() {
 			if shard == nil {
 				continue
 			}
 			dev.AssertNotNil(shard, "shard")
 
-			searches := make(map[string]SearchProfile, len(shard.GetSearches()))
+			searches := make(map[string]SearchQueryProfile, len(shard.GetSearches()))
 			for name, search := range shard.GetSearches() {
-				if search == nil {
-					continue
-				}
-				searches[name] = SearchProfile{Details: search.GetDetails()}
+				searches[name] = SearchQueryProfile{Details: search.GetDetails()}
 			}
-			shards = append(shards, ShardProfile{
+			shards = append(shards, ShardQueryProfile{
 				Name:     shard.GetName(),
 				Node:     shard.GetNode(),
 				Searches: searches,

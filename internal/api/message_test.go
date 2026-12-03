@@ -108,7 +108,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 				RequestDefaults: api.RequestDefaults{
 					CollectionName: "Songs",
 				},
-				QueryProfile: true,
+				ReturnMetadata: api.ReturnMetadata{QueryProfile: true},
 			},
 			want: &proto.SearchRequest{
 				Uses_127Api: true,
@@ -2806,11 +2806,11 @@ func TestSearchResponse_UnmarshalMessage(t *testing.T) {
 			dest: new(api.SearchResponse),
 			want: &api.SearchResponse{
 				QueryProfile: &api.QueryProfile{
-					Shards: []api.ShardProfile{
+					Shards: []api.ShardQueryProfile{
 						{
 							Name: "shard-1",
 							Node: "node-1",
-							Searches: map[string]api.SearchProfile{
+							Searches: map[string]api.SearchQueryProfile{
 								"vector": {
 									Details: map[string]string{
 										"total_took":         "15.234ms",
@@ -2827,7 +2827,7 @@ func TestSearchResponse_UnmarshalMessage(t *testing.T) {
 						{
 							Name: "shard-2",
 							Node: "node-2",
-							Searches: map[string]api.SearchProfile{
+							Searches: map[string]api.SearchQueryProfile{
 								"vector": {
 									Details: map[string]string{
 										"total_took": "9.876ms",

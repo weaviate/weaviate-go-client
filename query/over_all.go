@@ -25,9 +25,6 @@ type OverAll struct {
 	// To not return any properties, initialize this value to an empty slice explicitly.
 	ReturnProperties []string
 
-	// QueryProfile requests per-shard profiling data in the response.
-	QueryProfile bool
-
 	// groupBy can only be set by [NearVectorFunc.GroupBy], as it changes the shape of the response.
 	groupBy *GroupBy
 }
@@ -57,7 +54,6 @@ func (oa *OverAll) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request {
 		ReturnNestedProperties: oa.ReturnNestedProperties,
 		ReturnReferences:       oa.ReturnReferences,
 		GroupBy:                gb,
-		QueryProfile:           oa.QueryProfile,
 		Label:                  "over all",
 	}
 }

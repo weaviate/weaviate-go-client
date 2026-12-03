@@ -27,9 +27,6 @@ type NearMedia struct {
 	// To not return any properties, initialize this value to an empty slice explicitly.
 	ReturnProperties []string
 
-	// QueryProfile requests per-shard profiling data in the response.
-	QueryProfile bool
-
 	// Media is represented as a base64 string.
 	Media Media
 
@@ -121,7 +118,6 @@ func (nm *NearMedia) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request {
 		ReturnNestedProperties: nm.ReturnNestedProperties,
 		ReturnReferences:       nm.ReturnReferences,
 		GroupBy:                gb,
-		QueryProfile:           nm.QueryProfile,
 		SetSearch:              func(req *api.SearchRequest) { req.NearMedia = nm.Search() },
 		Label:                  "near media",
 	}

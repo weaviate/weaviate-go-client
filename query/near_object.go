@@ -27,9 +27,6 @@ type NearObject struct {
 	// To not return any properties, initialize this value to an empty slice explicitly.
 	ReturnProperties []string
 
-	// QueryProfile requests per-shard profiling data in the response.
-	QueryProfile bool
-
 	// Vectors of this object will be used as the search target.
 	UUID uuid.UUID
 
@@ -113,7 +110,6 @@ func (no *NearObject) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request 
 		ReturnNestedProperties: no.ReturnNestedProperties,
 		ReturnReferences:       no.ReturnReferences,
 		GroupBy:                gb,
-		QueryProfile:           no.QueryProfile,
 		SetSearch:              func(req *api.SearchRequest) { req.NearObject = no.Search() },
 		Label:                  "near object",
 	}
