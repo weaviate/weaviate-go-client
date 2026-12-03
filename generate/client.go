@@ -75,9 +75,10 @@ type (
 )
 
 type Result struct {
-	Took       time.Duration
-	Objects    []Object[map[string]any]
-	Generative TaskOutput // Generative search summary.
+	Took         time.Duration
+	Objects      []Object[map[string]any]
+	Generative   TaskOutput // Generative search summary.
+	QueryProfile query.Profile
 }
 
 type Object[T any] struct {
@@ -86,10 +87,11 @@ type Object[T any] struct {
 }
 
 type GroupByResult struct {
-	Took       time.Duration
-	Objects    []GroupObject[map[string]any]
-	Groups     map[string]Group[map[string]any]
-	Generative TaskOutput // Generative search summary.
+	Took         time.Duration
+	Objects      []GroupObject[map[string]any]
+	Groups       map[string]Group[map[string]any]
+	Generative   TaskOutput // Generative search summary.
+	QueryProfile query.Profile
 }
 
 type Group[T any] struct {
@@ -173,9 +175,10 @@ func generate[Q Query](ctx context.Context, t internal.Transport, rd api.Request
 			}
 		}
 		internal.SetContextValue(ctx, groupByResultKey, &GroupByResult{
-			Took:    resp.Took,
-			Groups:  groups,
-			Objects: objects,
+			Took:         resp.Took,
+			Groups:       groups,
+			Objects:      objects,
+			QueryProfile: unmarshalQueryProfile(resp.QueryProfile),
 		})
 		return nil, nil
 	}
@@ -191,7 +194,28 @@ func generate[Q Query](ctx context.Context, t internal.Transport, rd api.Request
 			Text:      resp.Generative.Text,
 			DebugInfo: DebugInfo(resp.Generative.DebugInfo),
 		},
+		QueryProfile: unmarshalQueryProfile(resp.QueryProfile),
 	}, nil
+}
+
+func unmarshalQueryProfile(p *api.QueryProfile) query.Profile {
+	if p == nil {
+		return query.Profile{}
+	}
+
+	profile := query.Profile{Shards: make([]query.ShardProfile, 0, len(p.Shards))}
+	for _, shard := range p.Shards {
+		searches := make(map[string]query.SearchProfile, len(shard.Searches))
+		for name, search := range shard.Searches {
+			searches[name] = query.SearchProfile{Details: search.Details}
+		}
+		profile.Shards = append(profile.Shards, query.ShardProfile{
+			Name:     shard.Name,
+			Node:     shard.Node,
+			Searches: searches,
+		})
+	}
+	return profile
 }
 
 func unmarshalObject(o *api.Object) Object[map[string]any] {
