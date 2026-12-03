@@ -73,7 +73,7 @@ func newTransport(ctx context.Context, conf Config) (StreamingTransport, error) 
 
 	// tokenSources nil conf.Auth correctly and returns nil TokenSource.
 	ts := &tokenSourcer{provider: conf.Auth, expiryDelta: defaultExpiryDelta}
-	rest, err := transports.NewREST(transports.RESTConfig{
+	rest, err := transports.NewREST(ctx, transports.RESTConfig{
 		Scheme:     conf.Scheme,
 		Host:       conf.RESTHost,
 		Port:       conf.RESTPort,
@@ -301,6 +301,7 @@ func (ts *tokenSourcer) TokenSource(ctx context.Context, rest *transports.REST) 
 			if err := rest.Do(ctx, getOpenIDConfigRequest, &resp); err != nil {
 				ts.err = fmt.Errorf("get openid configuration: %w", err)
 			} else {
+				ctx = context.WithoutCancel(ctx) // Pass TokenSource a background context.
 				src, err := provider.Exchange(ctx, oauth2.Config{
 					ClientID: resp.ClientID,
 					Scopes:   resp.Scopes,
@@ -333,7 +334,7 @@ func expireEarly(src oauth2.TokenSource, expiryDelta time.Duration) (oauth2.Toke
 // prolonged periods of unuse. It repeatedly fetches a new token just
 // about when the old one expires. A failed attempt to fetch the token
 // is not retried and the function exits early. It is safe to call with
-// a nil src.
+// a nil src. The ctx is different from the context used by src.
 //
 // The ticker is intentionally a function and not a [time.Ticker]
 // or even the chan time.Time itself. The expiration may vary from

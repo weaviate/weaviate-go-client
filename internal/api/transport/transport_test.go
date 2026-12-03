@@ -374,7 +374,7 @@ func Test_tokenSourcer(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	scheme, host, port := testkit.SchemeHostPort(t, srv)
-	rest, err := transports.NewREST(transports.RESTConfig{
+	rest, err := transports.NewREST(t.Context(), transports.RESTConfig{
 		Scheme:  scheme,
 		Host:    host,
 		Port:    port,

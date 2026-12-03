@@ -30,7 +30,7 @@ func TestNewREST(t *testing.T) {
 		var used spyRoundTripper
 
 		scheme, host, port := testkit.SchemeHostPort(t, srv)
-		tr, err := transports.NewREST(transports.RESTConfig{
+		tr, err := transports.NewREST(t.Context(), transports.RESTConfig{
 			Scheme: scheme,
 			Host:   host,
 			Port:   port,
@@ -233,7 +233,7 @@ func TestREST_Do(t *testing.T) {
 			t.Cleanup(srv.Close)
 
 			scheme, host, port := testkit.SchemeHostPort(t, srv)
-			rest, err := transports.NewREST(transports.RESTConfig{
+			rest, err := transports.NewREST(t.Context(), transports.RESTConfig{
 				Scheme:    scheme,
 				Host:      host,
 				Port:      port,
@@ -267,7 +267,7 @@ func TestREST_Do(t *testing.T) {
 		t.Cleanup(srv.Close)
 
 		scheme, host, port := testkit.SchemeHostPort(t, srv)
-		rest, err := transports.NewREST(transports.RESTConfig{
+		rest, err := transports.NewREST(t.Context(), transports.RESTConfig{
 			Scheme:  scheme,
 			Host:    host,
 			Port:    port,

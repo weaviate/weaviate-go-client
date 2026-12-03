@@ -45,7 +45,8 @@ type StatusAccepter interface {
 
 // TokenSourcer creates a new [oauth2.TokenSource].
 // ctx will contain a [http.Client] under [oauth2.HTTPClient] key,
-// which implementors must pass on to the returned TokenSource.
+// which implementors must pass on to the returned TokenSource
+// after stripping it off a deadline via [context.WithoutCancel].
 type TokenSourcer interface {
 	// May return a nil TokenSource to skip OAuth2.
 	TokenSource(context.Context, *REST) (oauth2.TokenSource, error)
@@ -150,7 +151,7 @@ type REST struct {
 	header  http.Header  // Default headers.
 }
 
-func NewREST(conf RESTConfig) (*REST, error) {
+func NewREST(ctx context.Context, conf RESTConfig) (*REST, error) {
 	baseURL := fmt.Sprintf(
 		"%s://%s:%s/%s/",
 		conf.Scheme, conf.Host, conf.Port, conf.Version,
@@ -180,8 +181,7 @@ func NewREST(conf RESTConfig) (*REST, error) {
 	// the current hc.Transport, which must be fully configured at that point.
 	if conf.Auth != nil {
 		// Pass hc via context to prevent oauth2 from using http.DefaultTransport.
-		// The obtained TokenSource will continue to use the background context.
-		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, hc)
+		ctx := context.WithValue(ctx, oauth2.HTTPClient, hc)
 		if ts, err := conf.Auth.TokenSource(ctx, r); err != nil {
 			return nil, err
 		} else if ts != nil {
