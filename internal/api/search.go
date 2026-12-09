@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/weaviate/weaviate-go-client/v6/collections/vectorindex"
 	"github.com/weaviate/weaviate-go-client/v6/internal"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api/transport"
 	"github.com/weaviate/weaviate-go-client/v6/internal/dev"
@@ -41,12 +42,8 @@ type SearchRequest struct {
 	BM25       *BM25
 	Hybrid     *Hybrid
 
-	// VectorIndexParams tune the vector index for this request only.
-	// They apply to every target vector of a near* or hybrid search.
-	VectorIndexParams VectorIndexParams
-	// TargetVectorIndexParams override VectorIndexParams field-wise
-	// for the named target vectors.
-	TargetVectorIndexParams map[string]VectorIndexParams
+	VectorIndexParams       VectorIndexParams            // Applies to every target vector.
+	TargetVectorIndexParams map[string]VectorIndexParams // Per target vector name, overrides VectorIndexParams.
 
 	Generate GenerateRequest
 }
@@ -142,11 +139,6 @@ type (
 
 		NearVector *NearVector
 		NearText   *NearText
-
-		// NestedVectorIndexParams is set when the nested NearVector or
-		// NearText carried vector index params, which hybrid does not apply;
-		// marshalling rejects it so they are not dropped silently.
-		NestedVectorIndexParams bool
 	}
 	Move struct {
 		Force    float32
@@ -306,31 +298,21 @@ const (
 // VectorIndexParams tune the vector index for a single request.
 // Zero fields are not sent, so the collection's vectorIndexConfig applies.
 type VectorIndexParams struct {
-	Ef             int            // HNSW layer-0 beam width (also the HNSW stage of a dynamic index).
-	SearchProbe    int            // HFresh number of centroid postings visited.
-	FilterStrategy FilterStrategy // HNSW strategy for the filtered graph walk.
+	Ef             int                        // HNSW layer-0 beam width.
+	SearchProbe    int                        // HFresh centroid postings visited.
+	FilterStrategy vectorindex.FilterStrategy // Strategy for a filtered HNSW walk.
 }
 
-// IsZero reports whether no parameter is set.
-func (p VectorIndexParams) IsZero() bool {
-	return p == VectorIndexParams{}
+func (p VectorIndexParams) IsZero() bool { return p == VectorIndexParams{} }
+
+var filterStrategies = map[vectorindex.FilterStrategy]proto.FilterStrategy{
+	vectorindex.FilterStrategySweeping: proto.FilterStrategy_FILTER_STRATEGY_SWEEPING,
+	vectorindex.FilterStrategyACORN:    proto.FilterStrategy_FILTER_STRATEGY_ACORN,
+	vectorindex.FilterStrategyPathseer: proto.FilterStrategy_FILTER_STRATEGY_PATHSEER,
 }
 
-// FilterStrategy selects the HNSW strategy for a filtered graph walk.
-type FilterStrategy proto.FilterStrategy
-
-const (
-	FilterStrategySweeping = FilterStrategy(proto.FilterStrategy_FILTER_STRATEGY_SWEEPING)
-	FilterStrategyACORN    = FilterStrategy(proto.FilterStrategy_FILTER_STRATEGY_ACORN)
-	FilterStrategyPathseer = FilterStrategy(proto.FilterStrategy_FILTER_STRATEGY_PATHSEER)
-)
-
-func (s FilterStrategy) String() string {
-	return proto.FilterStrategy(s).String()
-}
-
-// marshalVectorIndexParams returns nil for the zero value.
-func marshalVectorIndexParams(p VectorIndexParams) (*proto.VectorIndexParams, error) {
+// proto converts p, returning nil for the zero value.
+func (p VectorIndexParams) proto() (*proto.VectorIndexParams, error) {
 	if p.IsZero() {
 		return nil, nil
 	}
@@ -340,40 +322,51 @@ func marshalVectorIndexParams(p VectorIndexParams) (*proto.VectorIndexParams, er
 	if p.SearchProbe < 0 || int64(p.SearchProbe) > math.MaxUint32 {
 		return nil, fmt.Errorf("vector index params: search probe must be between 0 and %d", uint32(math.MaxUint32))
 	}
-	switch p.FilterStrategy {
-	case 0, FilterStrategySweeping, FilterStrategyACORN, FilterStrategyPathseer:
-	default:
-		return nil, fmt.Errorf("vector index params: unknown filter strategy %d", p.FilterStrategy)
+	out := &proto.VectorIndexParams{
+		Ef:          NilZero(uint32(p.Ef)),
+		SearchProbe: NilZero(uint32(p.SearchProbe)),
 	}
-	return &proto.VectorIndexParams{
-		Ef:             NilZero(uint32(p.Ef)),
-		SearchProbe:    NilZero(uint32(p.SearchProbe)),
-		FilterStrategy: NilZero(proto.FilterStrategy(p.FilterStrategy)),
-	}, nil
-}
-
-// marshalTargetVectorIndexParams emits per-target entries sorted by target name,
-// so that the request is deterministic. An all-zero entry is still sent.
-func marshalTargetVectorIndexParams(m map[string]VectorIndexParams) ([]*proto.VectorIndexParamsForTarget, error) {
-	if len(m) == 0 {
-		return nil, nil
-	}
-	out := make([]*proto.VectorIndexParamsForTarget, 0, len(m))
-	for _, target := range slices.Sorted(maps.Keys(m)) {
-		if target == "" {
-			return nil, errors.New("vector index params: target name must be set")
+	if p.FilterStrategy != "" {
+		fs, ok := filterStrategies[p.FilterStrategy]
+		if !ok {
+			return nil, fmt.Errorf("vector index params: unknown filter strategy %q", p.FilterStrategy)
 		}
-		p := m[target]
-		params := &proto.VectorIndexParams{}
-		if !p.IsZero() {
-			var err error
-			if params, err = marshalVectorIndexParams(p); err != nil {
-				return nil, fmt.Errorf("target %q: %w", target, err)
-			}
-		}
-		out = append(out, &proto.VectorIndexParamsForTarget{Target: target, Params: params})
+		out.FilterStrategy = &fs
 	}
 	return out, nil
+}
+
+// marshalVectorIndexParams validates and sets both vector index params fields of req.
+// Every check lives here: the request must carry a near* or hybrid search,
+// ef and search probe must fit uint32, the filter strategy must be known and
+// per-target entries must be named. Entries are sorted by target name so the
+// request is deterministic; an all-zero entry is still sent.
+func (r *SearchRequest) marshalVectorIndexParams(req *proto.SearchRequest) error {
+	if r.VectorIndexParams.IsZero() && len(r.TargetVectorIndexParams) == 0 {
+		return nil
+	}
+	if r.NearVector == nil && r.NearObject == nil && r.NearText == nil && r.NearMedia == nil && r.Hybrid == nil {
+		return errors.New("vector index params require a near* or hybrid search")
+	}
+	var err error
+	if req.VectorIndexParams, err = r.VectorIndexParams.proto(); err != nil {
+		return err
+	}
+	for _, target := range slices.Sorted(maps.Keys(r.TargetVectorIndexParams)) {
+		if target == "" {
+			return errors.New("vector index params: target name must be set")
+		}
+		params, err := r.TargetVectorIndexParams[target].proto()
+		if err != nil {
+			return fmt.Errorf("target %q: %w", target, err)
+		}
+		if params == nil {
+			params = &proto.VectorIndexParams{}
+		}
+		req.VectorIndexParamsForTargets = append(req.VectorIndexParamsForTargets,
+			&proto.VectorIndexParamsForTarget{Target: target, Params: params})
+	}
+	return nil
 }
 
 type MediaKind int
@@ -488,25 +481,10 @@ func (r *SearchRequest) MarshalMessage() (*proto.SearchRequest, error) {
 		return nil, err
 	}
 
-	if !r.VectorIndexParams.IsZero() || len(r.TargetVectorIndexParams) > 0 {
-		if !r.hasVectorSearch() {
-			return nil, errors.New("vector index params require a near* or hybrid search")
-		}
-		req.VectorIndexParams, err = marshalVectorIndexParams(r.VectorIndexParams)
-		if err != nil {
-			return nil, err
-		}
-		req.VectorIndexParamsForTargets, err = marshalTargetVectorIndexParams(r.TargetVectorIndexParams)
-		if err != nil {
-			return nil, err
-		}
+	if err := r.marshalVectorIndexParams(req); err != nil {
+		return nil, err
 	}
 	return req, nil
-}
-
-// hasVectorSearch reports whether the request carries a search that walks a vector index.
-func (r *SearchRequest) hasVectorSearch() bool {
-	return r.NearVector != nil || r.NearObject != nil || r.NearText != nil || r.NearMedia != nil || r.Hybrid != nil
 }
 
 func marshalReturnProperties(req *proto.PropertiesRequest, rps []ReturnProperty) {
@@ -1073,10 +1051,6 @@ func marshalKeywordSimilarity(kw KeywordSimilarity) *proto.SearchOperatorOptions
 
 func marshalHybrid(req *Hybrid) (*proto.Hybrid, error) {
 	dev.AssertNotNil(req, "req")
-
-	if req.NestedVectorIndexParams {
-		return nil, errors.New("hybrid: set VectorIndexParams on Hybrid, not on its NearVector or NearText")
-	}
 
 	h := &proto.Hybrid{
 		Query:              req.Query,

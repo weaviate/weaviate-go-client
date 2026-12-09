@@ -40,15 +40,10 @@ type NearMedia struct {
 	// Prefer expressing similarity in terms of vector distance, as that is a more conventional metric.
 	Similarity VectorSimilarity
 
-	// VectorIndexParams tune the vector index for this request only.
-	// They apply to every target vector of the search; zero fields keep
-	// the collection's vectorIndexConfig. Servers older than v1.42 ignore them.
+	// VectorIndexParams tune the vector index for this request only. See [VectorIndexParams].
 	VectorIndexParams VectorIndexParams
 
-	// TargetVectorIndexParams override VectorIndexParams field by field for
-	// the named target vectors: each key must be one of the request's targets,
-	// or the collection's only named vector. An entry cannot unset a field set
-	// in VectorIndexParams. Aggregate ignores both fields.
+	// TargetVectorIndexParams tune each named target vector separately, overriding VectorIndexParams.
 	TargetVectorIndexParams map[string]VectorIndexParams
 
 	// groupBy can only be set by [NearMediaFunc.GroupBy], as it changes the shape of the response.

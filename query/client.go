@@ -138,9 +138,7 @@ type Request struct {
 	SetSearch              func(*api.SearchRequest)
 	Label                  string
 
-	// VectorIndexParams apply to every target vector of the search.
-	VectorIndexParams VectorIndexParams
-	// TargetVectorIndexParams override VectorIndexParams per target vector name.
+	VectorIndexParams       VectorIndexParams
 	TargetVectorIndexParams map[string]VectorIndexParams
 }
 
