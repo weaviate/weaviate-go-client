@@ -80,17 +80,33 @@ type CreateBackupRequest struct {
 	MaxCPUPercentage   int
 	ChunkSizeMiB       int
 	CompressionLevel   BackupCompressionLevel
+	Deduplicated       bool
+	ConvergenceTimeout time.Duration
 }
 
 // Compile-time assertion that CreateBackupRequest implements [transports.Endpoint].
-var (
-	_ transports.Endpoint = (*CreateBackupRequest)(nil)
-	_ json.Marshaler      = (*CreateBackupRequest)(nil)
-)
+var _ transports.Endpoint = (*CreateBackupRequest)(nil)
 
 func (*CreateBackupRequest) Method() string { return http.MethodPost }
 func (r *CreateBackupRequest) Path() string { return "/backups/" + r.Backend }
-func (r *CreateBackupRequest) Body() any    { return r }
+func (r *CreateBackupRequest) Body() any {
+	return &rest.BackupCreateRequest{
+		Id:                      r.ID,
+		Include:                 r.IncludeCollections,
+		Exclude:                 r.ExcludeCollections,
+		IncrementalBaseBackupId: r.BaseBackupID,
+		Config: rest.BackupConfig{
+			Path:                            r.BackupPath,
+			Bucket:                          r.Bucket,
+			Endpoint:                        r.Endpoint,
+			CPUPercentage:                   r.MaxCPUPercentage,
+			ChunkSize:                       r.ChunkSizeMiB,
+			CompressionLevel:                rest.BackupConfigCompressionLevel(r.CompressionLevel),
+			DedupeReplicas:                  r.Deduplicated,
+			DedupeConvergenceTimeoutSeconds: int(r.ConvergenceTimeout.Seconds()),
+		},
+	}
+}
 
 type RestoreBackupRequest struct {
 	transports.BaseEndpoint
@@ -179,25 +195,6 @@ func (r *CancelBackupRequest) Path() string {
 		path += "/restore"
 	}
 	return path
-}
-
-// MarshalJSON implements json.Marshaler via rest.BackupCreateRequest.
-func (r *CreateBackupRequest) MarshalJSON() ([]byte, error) {
-	req := &rest.BackupCreateRequest{
-		Id:                      r.ID,
-		Include:                 r.IncludeCollections,
-		Exclude:                 r.ExcludeCollections,
-		IncrementalBaseBackupId: r.BaseBackupID,
-		Config: rest.BackupConfig{
-			Path:             r.BackupPath,
-			Bucket:           r.Bucket,
-			Endpoint:         r.Endpoint,
-			CPUPercentage:    r.MaxCPUPercentage,
-			ChunkSize:        r.ChunkSizeMiB,
-			CompressionLevel: rest.BackupConfigCompressionLevel(r.CompressionLevel),
-		},
-	}
-	return json.Marshal(req)
 }
 
 // MarshalJSON implements json.Marshaler via rest.BackupRestoreRequest.

@@ -3,6 +3,7 @@ package backup_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/weaviate/weaviate-go-client/v6/backup"
@@ -38,6 +39,8 @@ func TestClient_Create(t *testing.T) {
 				MaxCPUPercentage:   92,
 				ChunkSizeMiB:       20,
 				CompressionLevel:   backup.CompressionLevelDefault,
+				Deduplicated:       true,
+				ConvergenceTimeout: 30 * time.Second,
 			},
 			stubs: []testkit.Stub[api.CreateBackupRequest, api.BackupInfo]{
 				{
@@ -53,6 +56,8 @@ func TestClient_Create(t *testing.T) {
 						MaxCPUPercentage:   92,
 						ChunkSizeMiB:       20,
 						CompressionLevel:   api.BackupCompressionLevelDefault,
+						Deduplicated:       true,
+						ConvergenceTimeout: 30 * time.Second,
 					},
 					Response: api.BackupInfo{
 						Backend:             "filesystem",

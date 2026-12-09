@@ -72,6 +72,7 @@ type (
 		Certainty    bool
 		Score        bool
 		ExplainScore bool
+		QueryProfile bool
 	}
 	ReturnProperty struct {
 		Name             string
@@ -416,6 +417,7 @@ func (r *SearchRequest) MarshalMessage() (*proto.SearchRequest, error) {
 			LastUpdateTimeUnix: r.ReturnMetadata.LastUpdateAt,
 			Score:              r.ReturnMetadata.Score,
 			ExplainScore:       r.ReturnMetadata.ExplainScore,
+			QueryProfile:       r.ReturnMetadata.QueryProfile,
 		},
 		Properties: new(proto.PropertiesRequest),
 		Generative: marshalGenerateRequest(r.Generate),
@@ -1084,7 +1086,22 @@ type SearchResponse struct {
 	Results        []Object
 	GroupByResults []Group
 	Generative     TaskOutput
+	QueryProfile   *QueryProfile
 }
+
+type (
+	QueryProfile struct {
+		Shards []ShardQueryProfile
+	}
+	ShardQueryProfile struct {
+		Name     string
+		Node     string
+		Searches map[string]SearchQueryProfile
+	}
+	SearchQueryProfile struct {
+		Details map[string]string
+	}
+)
 
 var _ transport.MessageUnmarshaler[proto.SearchReply] = (*SearchResponse)(nil)
 
@@ -1179,11 +1196,34 @@ func (r *SearchResponse) UnmarshalMessage(reply *proto.SearchReply) error {
 		}
 	}
 
+	var profile *QueryProfile
+	if qp := reply.GetQueryProfile(); qp != nil {
+		shards := make([]ShardQueryProfile, 0, len(qp.GetShards()))
+		for _, shard := range qp.GetShards() {
+			if shard == nil {
+				continue
+			}
+			dev.AssertNotNil(shard, "shard")
+
+			searches := make(map[string]SearchQueryProfile, len(shard.GetSearches()))
+			for name, search := range shard.GetSearches() {
+				searches[name] = SearchQueryProfile{Details: search.GetDetails()}
+			}
+			shards = append(shards, ShardQueryProfile{
+				Name:     shard.GetName(),
+				Node:     shard.GetNode(),
+				Searches: searches,
+			})
+		}
+		profile = &QueryProfile{Shards: shards}
+	}
+
 	*r = SearchResponse{
 		Took:           durationFromSeconds(reply.Took),
 		Results:        objects,
 		GroupByResults: groups,
 		Generative:     generative,
+		QueryProfile:   profile,
 	}
 	return nil
 }

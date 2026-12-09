@@ -70,7 +70,7 @@ func TestGRPC_Do(t *testing.T) {
 
 	t.Run("default headers", func(t *testing.T) {
 		// Arrange: start a local gRPC server and register a handler with assertions.
-		ts := startTestService(t, func(_ any, ctx context.Context, _ func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+		srv := startTestService(t, func(_ any, ctx context.Context, _ func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
 			md, ok := metadata.FromIncomingContext(ctx)
 			assert.True(t, ok, "incoming context should contain metadata")
 			assert.Subset(t, md, metadata.MD{"x-findme": {"foo"}}, "default headers not present in request metadata")
@@ -78,25 +78,22 @@ func TestGRPC_Do(t *testing.T) {
 		})
 
 		gRPC, err := transports.NewGRPC(transports.GRPCConfig[grpc.ClientConnInterface]{
-			Host:          ts.Host(),
-			Port:          ts.Port(),
+			Host:          srv.Host(),
+			Port:          srv.Port(),
 			Header:        &metadata.MD{"X-FindMe": {"foo"}},
 			NewGRPCClient: func(channel grpc.ClientConnInterface) grpc.ClientConnInterface { return channel },
 		})
 		require.NoError(t, err, "new grpc transport")
 
 		// Act: our handler above will verify that the request included expected headers.
-		gRPC.Do(t.Context(), func(ctx context.Context, client grpc.ClientConnInterface) error {
-			var empty emptypb.Empty
-			return client.Invoke(ctx, ts.MethodName(), nil, &empty)
-		})
+		assert.NoError(t, gRPC.Do(t.Context(), doEmpty(srv.MethodName())), "unary rpc")
 
 		// Streaming RPCs (e.g. batch) must carry the same headers.
 		gRPC.Do(t.Context(), func(ctx context.Context, client grpc.ClientConnInterface) error {
-			stream, err := client.NewStream(ctx, ts.StreamDesc(), ts.StreamName())
+			stream, err := client.NewStream(ctx, srv.StreamDesc(), srv.StreamName())
 			require.NoError(t, err, "open stream")
 			require.NoError(t, stream.CloseSend(), "close stream")
-			return stream.RecvMsg(&emptypb.Empty{}) // wait for the handler to finish
+			return stream.RecvMsg(new(emptypb.Empty)) // Wait for the server to close the stream.
 		})
 	})
 
@@ -134,17 +131,44 @@ func TestGRPC_Do(t *testing.T) {
 				})
 				require.NoError(t, err, "new grpc transport")
 
-				// Act
-				err = gRPC.Do(t.Context(), func(ctx context.Context, client grpc.ClientConnInterface) error {
-					var empty emptypb.Empty
-					return client.Invoke(ctx, srv.MethodName(), nil, &empty)
-				})
+				// Act / Assert
+				assert.NoError(t, gRPC.Do(t.Context(), doEmpty(srv.MethodName())), "unary rpc")
 
-				// Assert
-				assert.NoError(t, err)
+				// TODO(dyma): add test case for streaming RPC
 			})
 		}
 	})
+
+	t.Run("dial opts", func(t *testing.T) {
+		// Arrange: start a local gRPC server and register a handler with assertions.
+		srv := startTestService(t, func(_ any, ctx context.Context, _ func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+			md, ok := metadata.FromIncomingContext(ctx)
+			assert.True(t, ok, "incoming context should contain metadata")
+			assert.Subset(t, md, metadata.MD{
+				"user-agent": {"Gunther" + " " + "grpc-go/" + grpc.Version},
+			}, "user-agent not present in request metadata")
+			return nil, nil
+		})
+
+		gRPC, err := transports.NewGRPC(transports.GRPCConfig[grpc.ClientConnInterface]{
+			Host: srv.Host(),
+			Port: srv.Port(),
+			DialOpts: []grpc.DialOption{
+				grpc.WithUserAgent("Gunther"),
+			},
+			NewGRPCClient: func(channel grpc.ClientConnInterface) grpc.ClientConnInterface { return channel },
+		})
+		require.NoError(t, err, "new grpc transport")
+
+		assert.NoError(t, gRPC.Do(t.Context(), doEmpty(srv.MethodName())), "unary rpc")
+	})
+}
+
+// doEmpty returns an RPC call for method with an empty body.
+func doEmpty(method string) transports.RPC[grpc.ClientConnInterface] {
+	return func(ctx context.Context, client grpc.ClientConnInterface) error {
+		return client.Invoke(ctx, method, nil, new(emptypb.Empty))
+	}
 }
 
 type testService struct {

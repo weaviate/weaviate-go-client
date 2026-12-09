@@ -51,6 +51,17 @@ type (
 		ObjectLimit    int32  // Maximum number of objects per group.
 		NumberOfGroups int32  // Maximum number of groups to return.
 	}
+	Profile struct {
+		Shards []ShardProfile
+	}
+	ShardProfile struct {
+		Name     string
+		Node     string
+		Searches map[string]SearchProfile
+	}
+	SearchProfile struct {
+		Details map[string]string
+	}
 )
 
 type NestedProperty struct {
@@ -85,8 +96,9 @@ type (
 )
 
 type Result struct {
-	Took    time.Duration
-	Objects []Object[map[string]any]
+	Took         time.Duration
+	Objects      []Object[map[string]any]
+	QueryProfile Profile // Per-shard profiling data. Empty unless requested via [ReturnMetadata].
 }
 
 type Object[T any] struct {
@@ -102,9 +114,10 @@ type Metadata struct {
 }
 
 type GroupByResult struct {
-	Took    time.Duration
-	Objects []GroupObject[map[string]any]
-	Groups  map[string]Group[map[string]any]
+	Took         time.Duration
+	Objects      []GroupObject[map[string]any]
+	Groups       map[string]Group[map[string]any]
+	QueryProfile Profile
 }
 
 type Group[T any] struct {
@@ -176,9 +189,10 @@ func query(ctx context.Context, t internal.Transport, r Request) (*Result, error
 			}
 		}
 		internal.SetContextValue(ctx, groupByResultKey, &GroupByResult{
-			Took:    resp.Took,
-			Groups:  groups,
-			Objects: objects,
+			Took:         resp.Took,
+			Groups:       groups,
+			Objects:      objects,
+			QueryProfile: unmarshalQueryProfile(resp.QueryProfile),
 		})
 		return nil, nil
 	}
@@ -187,7 +201,31 @@ func query(ctx context.Context, t internal.Transport, r Request) (*Result, error
 	for _, obj := range resp.Results {
 		objects = append(objects, UnmarshalObject(&obj))
 	}
-	return &Result{Took: resp.Took, Objects: objects}, nil
+	return &Result{
+		Took:         resp.Took,
+		Objects:      objects,
+		QueryProfile: unmarshalQueryProfile(resp.QueryProfile),
+	}, nil
+}
+
+func unmarshalQueryProfile(p *api.QueryProfile) Profile {
+	if p == nil {
+		return Profile{}
+	}
+
+	profile := Profile{Shards: make([]ShardProfile, 0, len(p.Shards))}
+	for _, shard := range p.Shards {
+		searches := make(map[string]SearchProfile, len(shard.Searches))
+		for name, search := range shard.Searches {
+			searches[name] = SearchProfile{Details: search.Details}
+		}
+		profile.Shards = append(profile.Shards, ShardProfile{
+			Name:     shard.Name,
+			Node:     shard.Node,
+			Searches: searches,
+		})
+	}
+	return profile
 }
 
 func marshalReturnProperties(properties []string, nested []NestedProperty) []api.ReturnProperty {

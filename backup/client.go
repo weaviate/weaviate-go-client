@@ -96,6 +96,8 @@ type CreateOptions struct {
 	MaxCPUPercentage   int              // Maximum %CPU utilization.
 	ChunkSizeMiB       int              // Target chunk size in MiB.
 	CompressionLevel   CompressionLevel // Hint for selecting the optimal compression algorithm.
+	Deduplicated       bool             // Store data from a single replica.
+	ConvergenceTimeout time.Duration    // Timeout for data on replicas to converge.
 }
 
 /** Create a new backup.*/
@@ -112,6 +114,8 @@ func (c *Client) Create(ctx context.Context, options CreateOptions) (*Info, erro
 		MaxCPUPercentage:   options.MaxCPUPercentage,
 		ChunkSizeMiB:       options.ChunkSizeMiB,
 		CompressionLevel:   api.BackupCompressionLevel(options.CompressionLevel),
+		Deduplicated:       options.Deduplicated,
+		ConvergenceTimeout: options.ConvergenceTimeout,
 	}
 
 	var resp api.BackupInfo

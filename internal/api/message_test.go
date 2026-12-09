@@ -104,6 +104,23 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 			},
 		},
 		{
+			name: "query profile",
+			req: &api.SearchRequest{
+				RequestDefaults: api.RequestDefaults{
+					CollectionName: "Songs",
+				},
+				ReturnMetadata: api.ReturnMetadata{QueryProfile: true},
+			},
+			want: &proto.SearchRequest{
+				Uses_127Api: true,
+				Metadata:    &proto.MetadataRequest{Uuid: true, QueryProfile: true},
+				Collection:  "Songs",
+				Properties: &proto.PropertiesRequest{
+					ReturnAllNonrefProperties: true,
+				},
+			},
+		},
+		{
 			name: "filter by property",
 			req: &api.SearchRequest{
 				Filter: api.FilterExpr{
@@ -2082,6 +2099,31 @@ func TestAggregateRequest_MarshalMessage(t *testing.T) {
 			},
 		},
 		{
+			name: "with filter",
+			req: &api.AggregateRequest{
+				RequestDefaults: api.RequestDefaults{
+					CollectionName: "Songs",
+				},
+				TotalCount: true,
+				Filter: api.FilterExpr{
+					Target:   []string{"album"},
+					Operator: api.FilterOperatorEqual,
+					Value:    "Thriller",
+				},
+			},
+			want: &proto.AggregateRequest{
+				Collection:   "Songs",
+				ObjectsCount: true,
+				Filters: &proto.Filters{
+					Target: &proto.FilterTarget{
+						Target: &proto.FilterTarget_Property{Property: "album"},
+					},
+					Operator:  proto.Filters_OPERATOR_EQUAL,
+					TestValue: &proto.Filters_ValueText{ValueText: "Thriller"},
+				},
+			},
+		},
+		{
 			name: "count objects",
 			req: &api.CountObjectsRequest{
 				CollectionName: "Songs",
@@ -2937,6 +2979,78 @@ func TestSearchResponse_UnmarshalMessage(t *testing.T) {
 								"lyrics_vec": api.Vector{
 									Name:  "lyrics_vec",
 									Multi: multiVector,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "query profile",
+			reply: &proto.SearchReply{
+				QueryProfile: &proto.QueryProfile{
+					Shards: []*proto.QueryProfile_ShardProfile{
+						{
+							Name: "shard-1",
+							Node: "node-1",
+							Searches: map[string]*proto.QueryProfile_SearchProfile{
+								"vector": {
+									Details: map[string]string{
+										"total_took":         "15.234ms",
+										"vector_search_took": "12.1ms",
+									},
+								},
+								"keyword": {
+									Details: map[string]string{
+										"total_took": "3.4ms",
+									},
+								},
+							},
+						},
+						{
+							Name: "shard-2",
+							Node: "node-2",
+							Searches: map[string]*proto.QueryProfile_SearchProfile{
+								"vector": {
+									Details: map[string]string{
+										"total_took": "9.876ms",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			dest: new(api.SearchResponse),
+			want: &api.SearchResponse{
+				QueryProfile: &api.QueryProfile{
+					Shards: []api.ShardQueryProfile{
+						{
+							Name: "shard-1",
+							Node: "node-1",
+							Searches: map[string]api.SearchQueryProfile{
+								"vector": {
+									Details: map[string]string{
+										"total_took":         "15.234ms",
+										"vector_search_took": "12.1ms",
+									},
+								},
+								"keyword": {
+									Details: map[string]string{
+										"total_took": "3.4ms",
+									},
+								},
+							},
+						},
+						{
+							Name: "shard-2",
+							Node: "node-2",
+							Searches: map[string]api.SearchQueryProfile{
+								"vector": {
+									Details: map[string]string{
+										"total_took": "9.876ms",
+									},
 								},
 							},
 						},

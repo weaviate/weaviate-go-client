@@ -29,28 +29,24 @@ func main() {
 	// and can read/write the emails.
 	// Admins are an external OIDC group; an admin can modify
 	// the Emails collection.
-	exists, err := c.Collections.Exists(ctx, "Emails")
-	example.Catch(err)
-	if exists {
-		example.Catch(c.Collections.Delete(ctx, "Emails"))
-	}
-
-	_, err = c.Collections.Create(ctx, collections.Collection{
+	emails, drop, err := example.CreateCollection(ctx, c, collections.Collection{
 		Name: "Emails",
 		Properties: []collections.Property{
 			{Name: "title", DataType: collections.DataTypeText},
 			{Name: "body", DataType: collections.DataTypeText},
 		},
 	})
-	defer c.Collections.Delete(ctx, "Emails")
+	defer drop()
 	example.Catch(err)
+
+	Emails := emails.CollectionName()
 
 	// Create admin role and assign it to "mailbox-admins" group.
 	err = c.Roles.Create(ctx, rbac.Role{
 		ID: "custom-admin-role",
 		Permissions: rbac.Permissions{
 			Collections: []rbac.CollectionPermission{
-				{Collection: "Emails", Read: true, Update: true},
+				{Collection: Emails, Read: true, Update: true},
 			},
 		},
 	})
@@ -81,7 +77,7 @@ func main() {
 			ID: "user-" + username,
 			Permissions: rbac.Permissions{
 				Data: []rbac.DataPermission{
-					{Collection: "Emails", Tenant: username, Create: true, Read: true},
+					{Collection: Emails, Tenant: username, Create: true, Read: true},
 				},
 			},
 		})
@@ -105,14 +101,14 @@ func main() {
 
 	ok, err := c.Roles.HasPermission(ctx, rbac.HasPermission{
 		RoleID: "user-alex",
-		Data:   rbac.DataPermission{Collection: "Emails", Tenant: "user-alex", Read: true},
+		Data:   rbac.DataPermission{Collection: Emails, Tenant: "user-alex", Read: true},
 	})
 	example.Catch(err)
 	log.Printf("user-alex has read_data permission: %t", ok)
 
 	ok, err = c.Roles.HasPermission(ctx, rbac.HasPermission{
 		RoleID: "custom-admin-role",
-		Data:   rbac.DataPermission{Collection: "Emails", Tenant: "user-alex", Read: true},
+		Data:   rbac.DataPermission{Collection: Emails, Tenant: "user-alex", Read: true},
 	})
 	example.Catch(err)
 	log.Printf("custom-admin-role has read_data permission: %t", ok)
@@ -120,7 +116,7 @@ func main() {
 	ok, err = c.Roles.HasPermission(ctx, rbac.HasPermission{
 		RoleID: "custom-admin-role",
 		Collection: rbac.CollectionPermission{
-			Collection: "Emails", Update: true,
+			Collection: Emails, Update: true,
 		},
 	})
 	example.Catch(err)
@@ -141,7 +137,7 @@ func main() {
 		RoleID: "custom-admin-role",
 		Permissions: rbac.Permissions{
 			Collections: []rbac.CollectionPermission{
-				{Collection: "Emails", Delete: true},
+				{Collection: Emails, Delete: true},
 			},
 		},
 	})
@@ -150,7 +146,7 @@ func main() {
 	ok, err = c.Roles.HasPermission(ctx, rbac.HasPermission{
 		RoleID: "custom-admin-role",
 		Collection: rbac.CollectionPermission{
-			Collection: "Emails", Delete: true,
+			Collection: Emails, Delete: true,
 		},
 	})
 	example.Catch(err)

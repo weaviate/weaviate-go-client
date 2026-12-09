@@ -556,10 +556,9 @@ func (r *Role) UnmarshalJSON(data []byte) error {
 
 	// Set of permissions with unique resource identifiers.
 	// The key is a concatenation of <kind> and <data>, such
-	// that mulitple permissions for the same resource are
-	// represented as a single instance. The value is the
-	// permission itself, e.g. [AliasPermission].
-	lookup := make(map[string]any)
+	// that multiple permissions for the same resource are
+	// represented as a single object.
+	lookup := make(map[string]int)
 	for _, p := range role.Permissions {
 		switch p.Action {
 		case rest.CreateAliases:
@@ -664,15 +663,15 @@ func permissionKind(action rest.PermissionAction) string {
 // the return value without a nil-check. Some permissions might not have
 // any resource description, i.e. data is empty; for these, the unmarshaling
 // is skipped, and a zero value of T is appended to dest.
-func find[T any](lookup map[string]any, action rest.PermissionAction, data json.RawMessage, dest *[]T) *T {
+func find[T any](lookup map[string]int, action rest.PermissionAction, data json.RawMessage, dest *[]T) *T {
 	kind := permissionKind(action)
 	if kind == "" {
 		return new(T)
 	}
 
 	key := kind + string(data)
-	addr, ok := lookup[key]
-	if !ok {
+	idx, ok := lookup[key]
+	if !ok { // New permission group.
 		var t T
 		if len(data) > 0 {
 			if err := json.Unmarshal(data, &t); err != nil {
@@ -680,10 +679,12 @@ func find[T any](lookup map[string]any, action rest.PermissionAction, data json.
 			}
 		}
 		*dest = append(*dest, t)
-		addr = &(*dest)[len(*dest)-1]
-		lookup[key] = addr
+		idx = len(*dest) - 1
+		lookup[key] = idx
+	} else if idx >= len(*dest) { // Sanity check the lookup is not corrupted.
+		return new(T)
 	}
-	return addr.(*T)
+	return &(*dest)[idx]
 }
 
 // GetOwnUserInfoRequest fetches user info for the current user.
@@ -820,7 +821,25 @@ type ListGroupsResponse []string
 
 // CreateUserRequest creates a new user with type [RBACKindDB].
 // Use with [CreateUserResponse].
-var CreateUserRequest = transports.IdentityEndpoint[string](http.MethodPost, "/users/db/%s")
+type CreateUserRequest struct {
+	transports.BaseEndpoint
+	ID         string
+	Expiration time.Time
+}
+
+var _ transports.Endpoint = (*CreateUserRequest)(nil)
+
+func (*CreateUserRequest) Method() string { return http.MethodPost }
+func (r *CreateUserRequest) Path() string { return transports.Path("/users/db/%s", r.ID) }
+
+func (r *CreateUserRequest) Body() any {
+	if !r.Expiration.IsZero() {
+		return rest.CreateUserJSONBody{
+			ExpiresAt: r.Expiration,
+		}
+	}
+	return nil
+}
 
 type CreateUserResponse struct {
 	APIKey string
@@ -873,6 +892,27 @@ var RotateAPIKeyRequest = transports.IdentityEndpoint[string](http.MethodPost, "
 
 type RotateAPIKeyResponse CreateUserResponse
 
+type UpdateUserExpirationRequest struct {
+	transports.BaseEndpoint
+
+	ID         string
+	Expiration time.Time
+}
+
+var _ transports.Endpoint = (*UpdateUserExpirationRequest)(nil)
+
+func (*UpdateUserExpirationRequest) Method() string { return http.MethodPut }
+func (r *UpdateUserExpirationRequest) Path() string {
+	return transports.Path("/users/db/%s/expiration", r.ID)
+}
+
+func (r *UpdateUserExpirationRequest) Body() any {
+	return rest.SetUserExpirationJSONBody{
+		ExpiresAt:    r.Expiration,
+		NeverExpires: r.Expiration.IsZero(),
+	}
+}
+
 const (
 	UserTypeDB    = "db_user"     // User created via REST API.
 	UserTypeDBEnv = "db_env_user" // User defined in the server environment.
@@ -887,6 +927,7 @@ type UserInfo struct {
 	Active             bool      // Is the user activated?
 	CreatedAt          time.Time // Creation timestamp.
 	LastUsedAt         time.Time // Latest activity timestamp.
+	UserExpiresAt      time.Time // A time past which DB user can no longer authenticate.
 	APIKeyFirstLetters string    // First letters of the user's API key.
 	Namespace          string    // Namespace this user belongs to, if any.
 	Roles              []string  // Roles assigned to this user.
@@ -914,6 +955,7 @@ func (ui *UserInfo) UnmarshalJSON(data []byte) error {
 		Active:             resp.Active,
 		CreatedAt:          resp.CreatedAt,
 		LastUsedAt:         resp.LastUsedAt,
+		UserExpiresAt:      resp.ExpiresAt,
 		APIKeyFirstLetters: resp.ApiKeyFirstLetters,
 		Namespace:          resp.Namespace,
 		Roles:              resp.Roles,

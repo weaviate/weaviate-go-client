@@ -21,11 +21,10 @@ func main() {
 
 	log.Print("Queue https://www.youtube.com/watch?v=WmPGZuaOlq4...")
 
-	c.Collections.Delete(ctx, "Vollast")
-	h, err := c.Collections.Create(ctx, collections.Collection{
+	h, drop, err := example.CreateCollection(ctx, c, collections.Collection{
 		Name: "Vollast",
 	})
-	defer c.Collections.Delete(ctx, "Vollast")
+	defer drop()
 	example.Catch(err)
 
 	log.Printf("Created collection %q", h.CollectionName())
