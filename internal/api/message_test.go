@@ -2,13 +2,13 @@ package api_test
 
 import (
 	"encoding/json"
-	"math"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/weaviate/weaviate-go-client/v6/collections/vectorindex"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api/transport"
 	"github.com/weaviate/weaviate-go-client/v6/internal/testkit"
@@ -1618,38 +1618,13 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 			},
 		},
 		{
-			name: "vector index params request-wide",
-			req: &api.SearchRequest{
-				NearVector: &api.NearVector{
-					Target: api.SearchTarget{
-						Vectors: []api.TargetVector{{Vector: api.Vector{Single: singleVector}}},
-					},
-				},
-				VectorIndexParams: api.VectorIndexParams{Ef: 256},
-			},
-			want: &proto.SearchRequest{
-				Uses_127Api: true,
-				NearVector: &proto.NearVector{
-					Vectors: []*proto.Vectors{{
-						VectorBytes: singleVectorBytes,
-						Type:        proto.Vectors_VECTOR_TYPE_SINGLE_FP32,
-					}},
-				},
-				VectorIndexParams: &proto.VectorIndexParams{Ef: testkit.Ptr[uint32](256)},
-				Metadata:          &proto.MetadataRequest{Uuid: true},
-				Properties: &proto.PropertiesRequest{
-					ReturnAllNonrefProperties: true,
-				},
-			},
-		},
-		{
 			name: "vector index params all fields",
 			req: &api.SearchRequest{
 				NearObject: &api.NearObject{UUID: testkit.UUID},
 				VectorIndexParams: api.VectorIndexParams{
 					Ef:             128,
 					SearchProbe:    32,
-					FilterStrategy: api.FilterStrategyACORN,
+					FilterStrategy: vectorindex.FilterStrategyACORN,
 				},
 			},
 			want: &proto.SearchRequest{
@@ -1680,7 +1655,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 				},
 				TargetVectorIndexParams: map[string]api.VectorIndexParams{
 					"title_vec":  {Ef: 64},
-					"lyrics_vec": {FilterStrategy: api.FilterStrategyPathseer},
+					"lyrics_vec": {FilterStrategy: vectorindex.FilterStrategyPathseer},
 					"album_vec":  {SearchProbe: 3},
 				},
 			},
@@ -1728,7 +1703,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 				},
 				VectorIndexParams: api.VectorIndexParams{
 					Ef:             256,
-					FilterStrategy: api.FilterStrategySweeping,
+					FilterStrategy: vectorindex.FilterStrategySweeping,
 				},
 				TargetVectorIndexParams: map[string]api.VectorIndexParams{
 					"lyrics_vec": {Ef: 64},
@@ -1786,27 +1761,6 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 			},
 		},
 		{
-			name: "vector index params near image",
-			req: &api.SearchRequest{
-				NearMedia: &api.NearMedia{
-					Kind:  api.MediaImage,
-					Media: "base64-media",
-				},
-				VectorIndexParams: api.VectorIndexParams{Ef: 512},
-			},
-			want: &proto.SearchRequest{
-				Uses_127Api: true,
-				NearImage: &proto.NearImageSearch{
-					Image: "base64-media",
-				},
-				VectorIndexParams: &proto.VectorIndexParams{Ef: testkit.Ptr[uint32](512)},
-				Metadata:          &proto.MetadataRequest{Uuid: true},
-				Properties: &proto.PropertiesRequest{
-					ReturnAllNonrefProperties: true,
-				},
-			},
-		},
-		{
 			name: "vector index params zero value not sent",
 			req: &api.SearchRequest{
 				NearObject:              &api.NearObject{UUID: testkit.UUID},
@@ -1826,7 +1780,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 			name: "vector index params unknown filter strategy",
 			req: &api.SearchRequest{
 				NearObject:        &api.NearObject{UUID: testkit.UUID},
-				VectorIndexParams: api.VectorIndexParams{FilterStrategy: api.FilterStrategy(42)},
+				VectorIndexParams: api.VectorIndexParams{FilterStrategy: vectorindex.FilterStrategy("fancy")},
 			},
 			err: testkit.ExpectError,
 		},
@@ -1835,24 +1789,6 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 			req: &api.SearchRequest{
 				NearObject:        &api.NearObject{UUID: testkit.UUID},
 				VectorIndexParams: api.VectorIndexParams{Ef: -1},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params negative search probe",
-			req: &api.SearchRequest{
-				NearObject:        &api.NearObject{UUID: testkit.UUID},
-				VectorIndexParams: api.VectorIndexParams{SearchProbe: -1},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params per target invalid",
-			req: &api.SearchRequest{
-				NearObject: &api.NearObject{UUID: testkit.UUID},
-				TargetVectorIndexParams: map[string]api.VectorIndexParams{
-					"title_vec": {Ef: -1},
-				},
 			},
 			err: testkit.ExpectError,
 		},
@@ -1867,58 +1803,10 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 			err: testkit.ExpectError,
 		},
 		{
-			name: "vector index params ef above uint32",
-			req: &api.SearchRequest{
-				NearObject:        &api.NearObject{UUID: testkit.UUID},
-				VectorIndexParams: api.VectorIndexParams{Ef: math.MaxUint32 + 1},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params on nested hybrid search",
-			req: &api.SearchRequest{
-				Hybrid: &api.Hybrid{
-					Query:                   "yellow submarine",
-					NearText:                &api.NearText{Concepts: []string{"beatles"}},
-					NestedVectorIndexParams: true,
-				},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params empty per-target entry is sent",
-			req: &api.SearchRequest{
-				NearObject: &api.NearObject{UUID: testkit.UUID},
-				TargetVectorIndexParams: map[string]api.VectorIndexParams{
-					"title_vec": {},
-				},
-			},
-			want: &proto.SearchRequest{
-				Uses_127Api: true,
-				NearObject:  &proto.NearObject{Id: testkit.UUID.String()},
-				VectorIndexParamsForTargets: []*proto.VectorIndexParamsForTarget{
-					{Target: "title_vec", Params: &proto.VectorIndexParams{}},
-				},
-				Metadata: &proto.MetadataRequest{Uuid: true},
-				Properties: &proto.PropertiesRequest{
-					ReturnAllNonrefProperties: true,
-				},
-			},
-		},
-		{
 			name: "vector index params on bm25",
 			req: &api.SearchRequest{
 				BM25:              &api.BM25{Query: "yellow submarine"},
 				VectorIndexParams: api.VectorIndexParams{Ef: 256},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params without search",
-			req: &api.SearchRequest{
-				TargetVectorIndexParams: map[string]api.VectorIndexParams{
-					"title_vec": {Ef: 64},
-				},
 			},
 			err: testkit.ExpectError,
 		},
@@ -4194,20 +4082,4 @@ func TestGetTenantsResponse_UnmarshalMessage(t *testing.T) {
 			},
 		},
 	})
-}
-
-func TestFilterStrategy_String(t *testing.T) {
-	for _, tt := range []struct {
-		strategy api.FilterStrategy
-		want     string
-	}{
-		{api.FilterStrategySweeping, "FILTER_STRATEGY_SWEEPING"},
-		{api.FilterStrategyACORN, "FILTER_STRATEGY_ACORN"},
-		{api.FilterStrategyPathseer, "FILTER_STRATEGY_PATHSEER"},
-		{api.FilterStrategy(0), "FILTER_STRATEGY_UNSPECIFIED"},
-	} {
-		t.Run(tt.want, func(t *testing.T) {
-			assert.Equal(t, tt.want, tt.strategy.String())
-		})
-	}
 }

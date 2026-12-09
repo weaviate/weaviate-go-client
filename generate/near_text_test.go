@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/weaviate/weaviate-go-client/v6/collections/vectorindex"
 	"github.com/weaviate/weaviate-go-client/v6/generate"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api"
 	"github.com/weaviate/weaviate-go-client/v6/internal/testkit"
@@ -147,7 +148,7 @@ func TestNearText(t *testing.T) {
 					Target:   query.VectorName("title_vec"),
 					VectorIndexParams: query.VectorIndexParams{
 						Ef:             256,
-						FilterStrategy: query.FilterStrategyACORN,
+						FilterStrategy: vectorindex.FilterStrategyACORN,
 					},
 					TargetVectorIndexParams: map[string]query.VectorIndexParams{
 						"title_vec": {Ef: 64},
@@ -167,7 +168,7 @@ func TestNearText(t *testing.T) {
 						},
 						VectorIndexParams: api.VectorIndexParams{
 							Ef:             256,
-							FilterStrategy: api.FilterStrategyACORN,
+							FilterStrategy: vectorindex.FilterStrategyACORN,
 						},
 						TargetVectorIndexParams: map[string]api.VectorIndexParams{
 							"title_vec": {Ef: 64},
