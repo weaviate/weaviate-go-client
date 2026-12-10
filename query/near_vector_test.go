@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/weaviate/weaviate-go-client/v6/collections/vectorindex"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api"
 	"github.com/weaviate/weaviate-go-client/v6/internal/testkit"
 	"github.com/weaviate/weaviate-go-client/v6/query"
@@ -333,6 +334,58 @@ func TestNearVector(t *testing.T) {
 							Certainty:    testkit.Ptr[float32](.4),
 							Score:        testkit.Ptr[float32](10),
 							ExplainScore: testkit.Ptr("10/10"),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "with vector index params",
+			nv: query.NearVector{
+				Target: query.VectorName("title_vec"),
+				VectorIndexParams: query.VectorIndexParams{
+					Ef:             256,
+					FilterStrategy: vectorindex.FilterStrategyACORN,
+				},
+				TargetVectorIndexParams: map[string]query.VectorIndexParams{
+					"title_vec": {Ef: 64},
+				},
+			},
+			stubs: []testkit.Stub[api.SearchRequest, api.SearchResponse]{
+				{
+					Request: &api.SearchRequest{
+						RequestDefaults: rd,
+						NearVector: &api.NearVector{
+							Target: api.SearchTarget{
+								Vectors: []api.TargetVector{{Vector: api.Vector{Name: "title_vec"}}},
+							},
+						},
+						VectorIndexParams: api.VectorIndexParams{
+							Ef:             256,
+							FilterStrategy: vectorindex.FilterStrategyACORN,
+						},
+						TargetVectorIndexParams: map[string]api.VectorIndexParams{
+							"title_vec": {Ef: 64},
+						},
+					},
+					Response: api.SearchResponse{
+						Took: 92 * time.Second,
+						Results: []api.Object{
+							{
+								Collection: "Songs",
+								Metadata:   api.ObjectMetadata{UUID: testkit.UUID},
+							},
+						},
+					},
+				},
+			},
+			want: &query.Result{
+				Took: 92 * time.Second,
+				Objects: []query.Object[map[string]any]{
+					{
+						Object: types.Object[map[string]any]{
+							Collection: "Songs",
+							UUID:       testkit.UUID,
 						},
 					},
 				},

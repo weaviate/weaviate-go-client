@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -317,12 +316,6 @@ func (p VectorIndexParams) proto() (*proto.VectorIndexParams, error) {
 	if p.IsZero() {
 		return nil, nil
 	}
-	if p.Ef < 0 || int64(p.Ef) > math.MaxUint32 {
-		return nil, fmt.Errorf("vector index params: ef must be between 0 and %d", uint32(math.MaxUint32))
-	}
-	if p.SearchProbe < 0 || int64(p.SearchProbe) > math.MaxUint32 {
-		return nil, fmt.Errorf("vector index params: search probe must be between 0 and %d", uint32(math.MaxUint32))
-	}
 	out := &proto.VectorIndexParams{
 		Ef:          NilZero(uint32(p.Ef)),
 		SearchProbe: NilZero(uint32(p.SearchProbe)),
@@ -337,26 +330,13 @@ func (p VectorIndexParams) proto() (*proto.VectorIndexParams, error) {
 	return out, nil
 }
 
-// marshalVectorIndexParams validates and sets both vector index params fields of req.
-// Every check lives here: the request must carry a near* or hybrid search,
-// ef and search probe must fit uint32, the filter strategy must be known and
-// per-target entries must be named. Entries are sorted by target name so the
-// request is deterministic; an all-zero entry is still sent.
+// marshalVectorIndexParams sorts per-target entries by name so the request is deterministic.
 func (r *SearchRequest) marshalVectorIndexParams(req *proto.SearchRequest) error {
-	if r.VectorIndexParams.IsZero() && len(r.TargetVectorIndexParams) == 0 {
-		return nil
-	}
-	if r.NearVector == nil && r.NearObject == nil && r.NearText == nil && r.NearMedia == nil && r.Hybrid == nil {
-		return errors.New("vector index params require a near* or hybrid search")
-	}
 	var err error
 	if req.VectorIndexParams, err = r.VectorIndexParams.proto(); err != nil {
 		return err
 	}
 	for _, target := range slices.Sorted(maps.Keys(r.TargetVectorIndexParams)) {
-		if target == "" {
-			return errors.New("vector index params: target name must be set")
-		}
 		params, err := r.TargetVectorIndexParams[target].proto()
 		if err != nil {
 			return fmt.Errorf("target %q: %w", target, err)

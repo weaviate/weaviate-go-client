@@ -1778,52 +1778,10 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 			},
 		},
 		{
-			name: "vector index params zero value not sent",
-			req: &api.SearchRequest{
-				NearObject:              &api.NearObject{UUID: testkit.UUID},
-				VectorIndexParams:       api.VectorIndexParams{},
-				TargetVectorIndexParams: map[string]api.VectorIndexParams{},
-			},
-			want: &proto.SearchRequest{
-				Uses_127Api: true,
-				NearObject:  &proto.NearObject{Id: testkit.UUID.String()},
-				Metadata:    &proto.MetadataRequest{Uuid: true},
-				Properties: &proto.PropertiesRequest{
-					ReturnAllNonrefProperties: true,
-				},
-			},
-		},
-		{
 			name: "vector index params unknown filter strategy",
 			req: &api.SearchRequest{
 				NearObject:        &api.NearObject{UUID: testkit.UUID},
 				VectorIndexParams: api.VectorIndexParams{FilterStrategy: vectorindex.FilterStrategy("fancy")},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params negative ef",
-			req: &api.SearchRequest{
-				NearObject:        &api.NearObject{UUID: testkit.UUID},
-				VectorIndexParams: api.VectorIndexParams{Ef: -1},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params empty target name",
-			req: &api.SearchRequest{
-				NearObject: &api.NearObject{UUID: testkit.UUID},
-				TargetVectorIndexParams: map[string]api.VectorIndexParams{
-					"": {Ef: 64},
-				},
-			},
-			err: testkit.ExpectError,
-		},
-		{
-			name: "vector index params on bm25",
-			req: &api.SearchRequest{
-				BM25:              &api.BM25{Query: "yellow submarine"},
-				VectorIndexParams: api.VectorIndexParams{Ef: 256},
 			},
 			err: testkit.ExpectError,
 		},

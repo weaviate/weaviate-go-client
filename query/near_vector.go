@@ -45,6 +45,9 @@ type NearVector struct {
 	groupBy *GroupBy
 }
 
+// VectorIndexParams tune the vector index parameters for a single query.
+type VectorIndexParams api.VectorIndexParams
+
 // Distance sets a similarity cutoff in terms of maximum vector distance.
 func Distance(d float64) VectorSimilarity { return VectorSimilarity{distance: &d} }
 

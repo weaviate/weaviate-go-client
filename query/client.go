@@ -323,7 +323,10 @@ func (r *Request) Marshal() *api.SearchRequest {
 		ReturnReferences: marshalReturnReferences(r.ReturnReferences),
 
 		VectorIndexParams:       api.VectorIndexParams(r.VectorIndexParams),
-		TargetVectorIndexParams: marshalTargetVectorIndexParams(r.TargetVectorIndexParams),
+		TargetVectorIndexParams: internal.MakeMap[string, api.VectorIndexParams](len(r.TargetVectorIndexParams)),
+	}
+	for target, p := range r.TargetVectorIndexParams {
+		req.TargetVectorIndexParams[target] = api.VectorIndexParams(p)
 	}
 
 	for i := range r.Sort {
