@@ -46,6 +46,12 @@ type NearText struct {
 	// Prefer expressing Similarity in terms of vector distance, as that is a more conventional metric.
 	Similarity VectorSimilarity
 
+	// VectorIndexParams tune the vector index for this request only. See [VectorIndexParams].
+	VectorIndexParams *VectorIndexParams
+
+	// TargetVectorIndexParams tune each named target vector separately, overriding VectorIndexParams.
+	TargetVectorIndexParams map[string]VectorIndexParams
+
 	// groupBy can only be set by [NearTextFunc.GroupBy], as it changes the shape of the response.
 	groupBy *GroupBy
 }
@@ -103,22 +109,24 @@ func (nt *NearText) Search() *api.NearText {
 
 func (nt *NearText) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request {
 	return Request{
-		RequestDefaults:        rd,
-		Limit:                  int32(nt.Limit),
-		AutoLimit:              int32(nt.AutoLimit),
-		Offset:                 int32(nt.Offset),
-		After:                  nt.After,
-		Filter:                 nt.Filter,
-		Boost:                  nt.Boost,
-		Rerank:                 nt.Rerank,
-		ReturnVectors:          nt.ReturnVectors,
-		ReturnMetadata:         nt.ReturnMetadata,
-		ReturnProperties:       nt.ReturnProperties,
-		ReturnNestedProperties: nt.ReturnNestedProperties,
-		ReturnReferences:       nt.ReturnReferences,
-		GroupBy:                gb,
-		SetSearch:              func(req *api.SearchRequest) { req.NearText = nt.Search() },
-		Label:                  "near text",
+		RequestDefaults:         rd,
+		Limit:                   int32(nt.Limit),
+		AutoLimit:               int32(nt.AutoLimit),
+		Offset:                  int32(nt.Offset),
+		After:                   nt.After,
+		Filter:                  nt.Filter,
+		Boost:                   nt.Boost,
+		Rerank:                  nt.Rerank,
+		ReturnVectors:           nt.ReturnVectors,
+		ReturnMetadata:          nt.ReturnMetadata,
+		ReturnProperties:        nt.ReturnProperties,
+		ReturnNestedProperties:  nt.ReturnNestedProperties,
+		ReturnReferences:        nt.ReturnReferences,
+		GroupBy:                 gb,
+		VectorIndexParams:       nt.VectorIndexParams,
+		TargetVectorIndexParams: nt.TargetVectorIndexParams,
+		SetSearch:               func(req *api.SearchRequest) { req.NearText = nt.Search() },
+		Label:                   "near text",
 	}
 }
 

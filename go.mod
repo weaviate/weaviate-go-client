@@ -9,7 +9,7 @@ require (
 	github.com/oapi-codegen/runtime v1.9.1
 	github.com/oasdiff/yaml v0.1.3
 	github.com/stretchr/testify v1.12.1
-	github.com/weaviate/weaviate/grpc/generated/protocol v0.0.0-20260910114322-ea6fe86ddafd
+	github.com/weaviate/weaviate/grpc/generated/protocol v0.0.0-20261130092310-a55c5454f30a
 	golang.org/x/oauth2 v0.36.0
 	google.golang.org/api v0.282.0
 	google.golang.org/grpc v1.85.0

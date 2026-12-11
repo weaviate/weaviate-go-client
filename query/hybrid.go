@@ -35,10 +35,12 @@ type Hybrid struct {
 
 	// NearVector parameters for vector search.
 	// Only set ONE of [Hybrid.NearText] / [Hybrid.NearVector].
+	// Its Limit, Filter and VectorIndexParams are ignored: set them on [Hybrid].
 	NearVector *NearVector
 
 	// NearText parameters for vector search.
 	// Only set ONE of [Hybrid.NearText] / [Hybrid.NearVector].
+	// Its Limit, Filter and VectorIndexParams are ignored: set them on [Hybrid].
 	NearText *NearText
 
 	// Alpha controls bias between BM25 and vector search result sets.
@@ -53,6 +55,12 @@ type Hybrid struct {
 
 	// Similarity threshold for BM25 search component.
 	KeywordSimilarity KeywordSimilarity
+
+	// VectorIndexParams tune the vector index for this request only. See [VectorIndexParams].
+	VectorIndexParams *VectorIndexParams
+
+	// TargetVectorIndexParams tune each named target vector separately, overriding VectorIndexParams.
+	TargetVectorIndexParams map[string]VectorIndexParams
 
 	// groupBy can only be set by [NearTextFunc.GroupBy], as it changes the shape of the response.
 	groupBy *GroupBy
@@ -97,22 +105,24 @@ func (h *Hybrid) Search() *api.Hybrid {
 
 func (h *Hybrid) QueryRequest(rd api.RequestDefaults, gb *GroupBy) Request {
 	return Request{
-		RequestDefaults:        rd,
-		Limit:                  int32(h.Limit),
-		AutoLimit:              int32(h.AutoLimit),
-		Offset:                 int32(h.Offset),
-		After:                  h.After,
-		Filter:                 h.Filter,
-		Boost:                  h.Boost,
-		Rerank:                 h.Rerank,
-		ReturnVectors:          h.ReturnVectors,
-		ReturnMetadata:         h.ReturnMetadata,
-		ReturnProperties:       h.ReturnProperties,
-		ReturnNestedProperties: h.ReturnNestedProperties,
-		ReturnReferences:       h.ReturnReferences,
-		GroupBy:                gb,
-		SetSearch:              func(req *api.SearchRequest) { req.Hybrid = h.Search() },
-		Label:                  "hybrid",
+		RequestDefaults:         rd,
+		Limit:                   int32(h.Limit),
+		AutoLimit:               int32(h.AutoLimit),
+		Offset:                  int32(h.Offset),
+		After:                   h.After,
+		Filter:                  h.Filter,
+		Boost:                   h.Boost,
+		Rerank:                  h.Rerank,
+		ReturnVectors:           h.ReturnVectors,
+		ReturnMetadata:          h.ReturnMetadata,
+		ReturnProperties:        h.ReturnProperties,
+		ReturnNestedProperties:  h.ReturnNestedProperties,
+		ReturnReferences:        h.ReturnReferences,
+		GroupBy:                 gb,
+		VectorIndexParams:       h.VectorIndexParams,
+		TargetVectorIndexParams: h.TargetVectorIndexParams,
+		SetSearch:               func(req *api.SearchRequest) { req.Hybrid = h.Search() },
+		Label:                   "hybrid",
 	}
 }
 
