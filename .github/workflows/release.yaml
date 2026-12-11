@@ -1,0 +1,70 @@
+name: Release
+
+# A pushed tag is a published Go module version, so nobody pushes tags: the
+# "No tags" ruleset lets only the weaviate-go-client-release App create them,
+# and its key sits in the release environment behind a second Core member's
+# approval.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Tag to create, e.g. v6.0.2 or v6.1.0-rc.0
+        required: true
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # find the Tests run for this commit
+    env:
+      # The dispatcher picks these: pass them via env, never into the script.
+      TAG: ${{ inputs.version }}
+      ACTOR: ${{ github.triggering_actor }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Only maintainers and admins start a release
+        run: |
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .role_name)
+          [[ $role == admin || $role == maintain ]] || { echo "::error::$ACTOR has $role; a release needs maintain or admin"; exit 1; }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: The tag is new and matches the module major and version.go
+        run: |
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]] || { echo "::error::$TAG is not vX.Y.Z or vX.Y.Z-{alpha,beta,rc}.N"; exit 1; }
+          mod=$(head -1 go.mod)
+          [[ $mod == *"/${TAG%%.*}" ]] || { echo "::error::$TAG does not match $mod"; exit 1; }
+          grep -qx "var version = \"$TAG\"" version.go || { echo "::error::version.go is not $TAG"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent 2>/dev/null; then echo "::error::$TAG already exists"; exit 1; fi
+      - name: Tests passed on this commit
+        run: |
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tests.yaml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq length)
+          [[ $n -gt 0 ]] || { echo "::error::no successful Tests run on $GITHUB_SHA"; exit 1; }
+
+  tag:
+    needs: [check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions: {}
+    env:
+      TAG: ${{ inputs.version }}
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: Iv23lit3sXnqjJax5r0f # weaviate-go-client-release
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Tag the commit this run started from and draft the release
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          flags=()
+          if [[ $TAG == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --generate-notes --verify-tag "${flags[@]}"
