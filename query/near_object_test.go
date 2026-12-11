@@ -102,7 +102,7 @@ func TestNearObject(t *testing.T) {
 			no: query.NearObject{
 				UUID:   testkit.UUID,
 				Target: query.VectorName("title_vec"),
-				VectorIndexParams: query.VectorIndexParams{
+				VectorIndexParams: &query.VectorIndexParams{
 					Ef:             256,
 					FilterStrategy: vectorindex.FilterStrategyACORN,
 				},

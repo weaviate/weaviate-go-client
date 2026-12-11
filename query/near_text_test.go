@@ -112,7 +112,7 @@ func TestNearText(t *testing.T) {
 			nt: query.NearText{
 				Concepts: []string{"birds"},
 				Target:   query.VectorName("title_vec"),
-				VectorIndexParams: query.VectorIndexParams{
+				VectorIndexParams: &query.VectorIndexParams{
 					Ef:             256,
 					FilterStrategy: vectorindex.FilterStrategyACORN,
 				},

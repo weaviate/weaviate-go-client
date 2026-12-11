@@ -151,7 +151,7 @@ type Request struct {
 	SetSearch              func(*api.SearchRequest)
 	Label                  string
 
-	VectorIndexParams       VectorIndexParams
+	VectorIndexParams       *VectorIndexParams
 	TargetVectorIndexParams map[string]VectorIndexParams
 }
 
@@ -322,8 +322,10 @@ func (r *Request) Marshal() *api.SearchRequest {
 		ReturnProperties: marshalReturnProperties(r.ReturnProperties, r.ReturnNestedProperties),
 		ReturnReferences: marshalReturnReferences(r.ReturnReferences),
 
-		VectorIndexParams:       api.VectorIndexParams(r.VectorIndexParams),
 		TargetVectorIndexParams: internal.MakeMap[string, api.VectorIndexParams](len(r.TargetVectorIndexParams)),
+	}
+	if r.VectorIndexParams != nil {
+		req.VectorIndexParams = api.VectorIndexParams(*r.VectorIndexParams)
 	}
 	for target, p := range r.TargetVectorIndexParams {
 		req.TargetVectorIndexParams[target] = api.VectorIndexParams(p)

@@ -343,7 +343,7 @@ func TestNearVector(t *testing.T) {
 			name: "with vector index params",
 			nv: query.NearVector{
 				Target: query.VectorName("title_vec"),
-				VectorIndexParams: query.VectorIndexParams{
+				VectorIndexParams: &query.VectorIndexParams{
 					Ef:             256,
 					FilterStrategy: vectorindex.FilterStrategyACORN,
 				},

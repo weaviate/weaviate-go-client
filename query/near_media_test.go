@@ -139,7 +139,7 @@ func TestNearMedia(t *testing.T) {
 			nm: query.NearMedia{
 				Media:  query.Image("hounds-mid-race=="),
 				Target: query.VectorName("title_vec"),
-				VectorIndexParams: query.VectorIndexParams{
+				VectorIndexParams: &query.VectorIndexParams{
 					Ef:             256,
 					FilterStrategy: vectorindex.FilterStrategyACORN,
 				},

@@ -178,7 +178,7 @@ func TestHybrid(t *testing.T) {
 					Concepts: []string{"beatles"},
 					Target:   query.VectorName("title_vec"),
 				},
-				VectorIndexParams: query.VectorIndexParams{
+				VectorIndexParams: &query.VectorIndexParams{
 					Ef:             256,
 					FilterStrategy: vectorindex.FilterStrategyACORN,
 				},
@@ -236,7 +236,7 @@ func TestHybrid(t *testing.T) {
 				Query: "yellow submarine",
 				NearVector: &query.NearVector{
 					Target:            query.VectorName("title_vec"),
-					VectorIndexParams: query.VectorIndexParams{Ef: 999},
+					VectorIndexParams: &query.VectorIndexParams{Ef: 999},
 					TargetVectorIndexParams: map[string]query.VectorIndexParams{
 						"title_vec": {SearchProbe: 7},
 					},

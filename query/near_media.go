@@ -41,7 +41,7 @@ type NearMedia struct {
 	Similarity VectorSimilarity
 
 	// VectorIndexParams tune the vector index for this request only. See [VectorIndexParams].
-	VectorIndexParams VectorIndexParams
+	VectorIndexParams *VectorIndexParams
 
 	// TargetVectorIndexParams tune each named target vector separately, overriding VectorIndexParams.
 	TargetVectorIndexParams map[string]VectorIndexParams
