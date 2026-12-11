@@ -1125,9 +1125,15 @@ func TestModules(t *testing.T) {
 			conf:   map[string]any{},
 		},
 		{
-			name:   "reranker-openai",
-			module: openai.Reranker{BaseURL: "https://openai.example.com", Model: "custom-openai"},
-			conf:   map[string]any{"baseURL": "https://openai.example.com", "model": "custom-openai"},
+			name: "reranker-openai",
+			module: openai.Reranker{
+				BaseURL: "https://openai.example.com",
+				Model:   "custom-openai",
+			},
+			conf: map[string]any{
+				"baseURL": "https://openai.example.com",
+				"model":   "custom-openai",
+			},
 		},
 		{
 			name:   "reranker-typesafeai",
@@ -1135,9 +1141,15 @@ func TestModules(t *testing.T) {
 			conf:   map[string]any{},
 		},
 		{
-			name:   "reranker-typesafeai",
-			module: typesafeai.Reranker{BaseURL: "https://typesafe.example.com", Model: "custom-typesafeai"},
-			conf:   map[string]any{"baseURL": "https://typesafe.example.com", "model": "custom-typesafeai"},
+			name: "reranker-typesafeai",
+			module: typesafeai.Reranker{
+				BaseURL: "https://typesafe.example.com",
+				Model:   "custom-typesafeai",
+			},
+			conf: map[string]any{
+				"baseURL": "https://typesafe.example.com",
+				"model":   "custom-typesafeai",
+			},
 		},
 	}) {
 		t.Run(tt.name, func(t *testing.T) {

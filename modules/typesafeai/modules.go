@@ -9,7 +9,7 @@ func init() {
 // Reranker configures the reranker-typesafeai collection module.
 // Unset fields inherit the server defaults.
 type Reranker struct {
-	// BaseURL overrides the provider host. Weaviate appends /v1/systemone.
+	// BaseURL overrides the provider host.
 	BaseURL string `json:"baseURL,omitempty"`
 	// Model is the decision model name.
 	Model string `json:"model,omitempty"`
