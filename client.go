@@ -334,6 +334,17 @@ func (c *Client) IsReady(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
+// IsGRPCReady checks whether the configured gRPC endpoint is serving. It uses
+// the client's existing connection and read timeout, and does not check REST.
+// A health response other than SERVING returns false with no error.
+func (c *Client) IsGRPCReady(ctx context.Context) (bool, error) {
+	var ready bool
+	if err := c.transport.Do(ctx, transport.GRPCHealthRequest{}, &ready); err != nil {
+		return false, fmt.Errorf("is gRPC ready: %w", err)
+	}
+	return ready, nil
+}
+
 type InstanceMetadata api.GetInstanceMetadataResponse
 
 // Metadata fetches instance / cluster metadata.
