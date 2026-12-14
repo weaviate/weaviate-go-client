@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -101,7 +102,31 @@ const (
 	domainWeaviateIO         = "weaviate.io"
 	domainWeaviateCloud      = "weaviate.cloud"
 	domainSemiTechnology     = "semi.technology"
+
+	modulePath   = "github.com/weaviate/weaviate-go-client/v6"
+	develVersion = "(devel)"
 )
+
+// Version reports the version of the package, read from the module versions
+// Go records in the binary. This is sent in the X-Weaviate-Client header for telemetry.
+//
+// Version returns "(devel)" in this module's own tests, when a replace directive
+// points the module elsewhere, and in builds that record no module versions.
+func Version() string {
+	return versionFrom(debug.ReadBuildInfo())
+}
+
+func versionFrom(info *debug.BuildInfo, ok bool) string {
+	if !ok {
+		return develVersion
+	}
+	for _, dep := range info.Deps {
+		if dep.Path == modulePath && dep.Replace == nil {
+			return dep.Version
+		}
+	}
+	return develVersion
+}
 
 func newDefaultConfig(options ...Option) config {
 	c := config{
