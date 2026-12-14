@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Starts the Release workflow on main, which tags the given version once a
+# second Core member approves. Usage: ./release 6.0.3 (or v6.0.3, 6.1.0-rc.0)
+set -euo pipefail
+
+[[ $# -eq 1 ]] || { echo "usage: $0 <version>, e.g. $0 6.0.3" >&2; exit 2; }
+version="v${1#v}"
+[[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]] || { echo "$version is not X.Y.Z or X.Y.Z-{alpha,beta,rc}.N" >&2; exit 2; }
+
+gh workflow run release.yaml -R weaviate/weaviate-go-client --ref main -f version="$version"
