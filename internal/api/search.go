@@ -3,12 +3,14 @@ package api
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/weaviate/weaviate-go-client/v6/collections/vectorindex"
 	"github.com/weaviate/weaviate-go-client/v6/internal"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api/transport"
 	"github.com/weaviate/weaviate-go-client/v6/internal/dev"
@@ -38,6 +40,9 @@ type SearchRequest struct {
 	NearText   *NearText
 	BM25       *BM25
 	Hybrid     *Hybrid
+
+	VectorIndexParams       VectorIndexParams            // Applies to every target vector.
+	TargetVectorIndexParams map[string]VectorIndexParams // Per target vector name, overrides VectorIndexParams.
 
 	Generate GenerateRequest
 }
@@ -290,6 +295,61 @@ const (
 	HybridFusionRelativeScore = HybridFusion(proto.Hybrid_FUSION_TYPE_UNSPECIFIED)
 )
 
+// VectorIndexParams tune the vector index for a single request.
+// Zero fields are not sent, so the collection's vectorIndexConfig applies.
+type VectorIndexParams struct {
+	Ef             int                        // HNSW layer-0 beam width.
+	SearchProbe    int                        // HFresh centroid postings visited.
+	FilterStrategy vectorindex.FilterStrategy // Strategy for a filtered HNSW walk.
+}
+
+func (p VectorIndexParams) IsZero() bool { return p == VectorIndexParams{} }
+
+var filterStrategies = map[vectorindex.FilterStrategy]proto.FilterStrategy{
+	vectorindex.FilterStrategySweeping: proto.FilterStrategy_FILTER_STRATEGY_SWEEPING,
+	vectorindex.FilterStrategyACORN:    proto.FilterStrategy_FILTER_STRATEGY_ACORN,
+	vectorindex.FilterStrategyPathseer: proto.FilterStrategy_FILTER_STRATEGY_PATHSEER,
+}
+
+// proto converts p, returning nil for the zero value.
+func (p VectorIndexParams) proto() (*proto.VectorIndexParams, error) {
+	if p.IsZero() {
+		return nil, nil
+	}
+	out := &proto.VectorIndexParams{
+		Ef:          NilZero(uint32(p.Ef)),
+		SearchProbe: NilZero(uint32(p.SearchProbe)),
+	}
+	if p.FilterStrategy != "" {
+		fs, ok := filterStrategies[p.FilterStrategy]
+		if !ok {
+			return nil, fmt.Errorf("vector index params: unknown filter strategy %q", p.FilterStrategy)
+		}
+		out.FilterStrategy = &fs
+	}
+	return out, nil
+}
+
+// marshalVectorIndexParams sorts per-target entries by name so the request is deterministic.
+func (r *SearchRequest) marshalVectorIndexParams(req *proto.SearchRequest) error {
+	var err error
+	if req.VectorIndexParams, err = r.VectorIndexParams.proto(); err != nil {
+		return err
+	}
+	for _, target := range slices.Sorted(maps.Keys(r.TargetVectorIndexParams)) {
+		params, err := r.TargetVectorIndexParams[target].proto()
+		if err != nil {
+			return fmt.Errorf("target %q: %w", target, err)
+		}
+		if params == nil {
+			params = &proto.VectorIndexParams{}
+		}
+		req.VectorIndexParamsForTargets = append(req.VectorIndexParamsForTargets,
+			&proto.VectorIndexParamsForTarget{Target: target, Params: params})
+	}
+	return nil
+}
+
 type MediaKind int
 
 const (
@@ -400,6 +460,10 @@ func (r *SearchRequest) MarshalMessage() (*proto.SearchRequest, error) {
 		req.HybridSearch, err = marshalHybrid(r.Hybrid)
 	}
 	if err != nil {
+		return nil, err
+	}
+
+	if err := r.marshalVectorIndexParams(req); err != nil {
 		return nil, err
 	}
 	return req, nil

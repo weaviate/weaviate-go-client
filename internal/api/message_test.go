@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/weaviate/weaviate-go-client/v6/collections/vectorindex"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api"
 	"github.com/weaviate/weaviate-go-client/v6/internal/api/transport"
 	"github.com/weaviate/weaviate-go-client/v6/internal/testkit"
@@ -1632,6 +1633,157 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 					ReturnAllNonrefProperties: true,
 				},
 			},
+		},
+		{
+			name: "vector index params all fields",
+			req: &api.SearchRequest{
+				NearObject: &api.NearObject{UUID: testkit.UUID},
+				VectorIndexParams: api.VectorIndexParams{
+					Ef:             128,
+					SearchProbe:    32,
+					FilterStrategy: vectorindex.FilterStrategyACORN,
+				},
+			},
+			want: &proto.SearchRequest{
+				Uses_127Api: true,
+				NearObject:  &proto.NearObject{Id: testkit.UUID.String()},
+				VectorIndexParams: &proto.VectorIndexParams{
+					Ef:             testkit.Ptr[uint32](128),
+					SearchProbe:    testkit.Ptr[uint32](32),
+					FilterStrategy: testkit.Ptr(proto.FilterStrategy_FILTER_STRATEGY_ACORN),
+				},
+				Metadata: &proto.MetadataRequest{Uuid: true},
+				Properties: &proto.PropertiesRequest{
+					ReturnAllNonrefProperties: true,
+				},
+			},
+		},
+		{
+			name: "vector index params per target",
+			req: &api.SearchRequest{
+				NearText: &api.NearText{
+					Concepts: []string{"apples", "oranges"},
+					Target: api.SearchTarget{
+						Vectors: []api.TargetVector{
+							{Vector: api.Vector{Name: "title_vec"}},
+							{Vector: api.Vector{Name: "lyrics_vec"}},
+						},
+					},
+				},
+				TargetVectorIndexParams: map[string]api.VectorIndexParams{
+					"title_vec":  {Ef: 64},
+					"lyrics_vec": {FilterStrategy: vectorindex.FilterStrategyPathseer},
+					"album_vec":  {SearchProbe: 3},
+				},
+			},
+			want: &proto.SearchRequest{
+				Uses_127Api: true,
+				NearText: &proto.NearTextSearch{
+					Query: []string{"apples", "oranges"},
+					Targets: &proto.Targets{
+						TargetVectors: []string{"title_vec", "lyrics_vec"},
+					},
+				},
+				VectorIndexParamsForTargets: []*proto.VectorIndexParamsForTarget{
+					{
+						Target: "album_vec",
+						Params: &proto.VectorIndexParams{SearchProbe: testkit.Ptr[uint32](3)},
+					},
+					{
+						Target: "lyrics_vec",
+						Params: &proto.VectorIndexParams{
+							FilterStrategy: testkit.Ptr(proto.FilterStrategy_FILTER_STRATEGY_PATHSEER),
+						},
+					},
+					{
+						Target: "title_vec",
+						Params: &proto.VectorIndexParams{Ef: testkit.Ptr[uint32](64)},
+					},
+				},
+				Metadata: &proto.MetadataRequest{Uuid: true},
+				Properties: &proto.PropertiesRequest{
+					ReturnAllNonrefProperties: true,
+				},
+			},
+		},
+		{
+			name: "vector index params request-wide and per target",
+			req: &api.SearchRequest{
+				NearText: &api.NearText{
+					Concepts: []string{"apples"},
+					Target: api.SearchTarget{
+						Vectors: []api.TargetVector{
+							{Vector: api.Vector{Name: "title_vec"}},
+							{Vector: api.Vector{Name: "lyrics_vec"}},
+						},
+					},
+				},
+				VectorIndexParams: api.VectorIndexParams{
+					Ef:             256,
+					FilterStrategy: vectorindex.FilterStrategySweeping,
+				},
+				TargetVectorIndexParams: map[string]api.VectorIndexParams{
+					"lyrics_vec": {Ef: 64},
+				},
+			},
+			want: &proto.SearchRequest{
+				Uses_127Api: true,
+				NearText: &proto.NearTextSearch{
+					Query: []string{"apples"},
+					Targets: &proto.Targets{
+						TargetVectors: []string{"title_vec", "lyrics_vec"},
+					},
+				},
+				VectorIndexParams: &proto.VectorIndexParams{
+					Ef:             testkit.Ptr[uint32](256),
+					FilterStrategy: testkit.Ptr(proto.FilterStrategy_FILTER_STRATEGY_SWEEPING),
+				},
+				VectorIndexParamsForTargets: []*proto.VectorIndexParamsForTarget{
+					{
+						Target: "lyrics_vec",
+						Params: &proto.VectorIndexParams{Ef: testkit.Ptr[uint32](64)},
+					},
+				},
+				Metadata: &proto.MetadataRequest{Uuid: true},
+				Properties: &proto.PropertiesRequest{
+					ReturnAllNonrefProperties: true,
+				},
+			},
+		},
+		{
+			name: "vector index params hybrid",
+			req: &api.SearchRequest{
+				Hybrid: &api.Hybrid{
+					Query: "yellow submarine",
+					NearText: &api.NearText{
+						Concepts: []string{"beatles"},
+					},
+				},
+				VectorIndexParams: api.VectorIndexParams{SearchProbe: 16},
+			},
+			want: &proto.SearchRequest{
+				Uses_127Api: true,
+				HybridSearch: &proto.Hybrid{
+					Query:         "yellow submarine",
+					UseAlphaParam: true,
+					NearText: &proto.NearTextSearch{
+						Query: []string{"beatles"},
+					},
+				},
+				VectorIndexParams: &proto.VectorIndexParams{SearchProbe: testkit.Ptr[uint32](16)},
+				Metadata:          &proto.MetadataRequest{Uuid: true},
+				Properties: &proto.PropertiesRequest{
+					ReturnAllNonrefProperties: true,
+				},
+			},
+		},
+		{
+			name: "vector index params unknown filter strategy",
+			req: &api.SearchRequest{
+				NearObject:        &api.NearObject{UUID: testkit.UUID},
+				VectorIndexParams: api.VectorIndexParams{FilterStrategy: vectorindex.FilterStrategy("fancy")},
+			},
+			err: testkit.ExpectError,
 		},
 		{
 			name: "group by",

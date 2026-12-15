@@ -61,6 +61,7 @@ type FilterStrategy string
 const (
 	FilterStrategySweeping = FilterStrategy("sweeping")
 	FilterStrategyACORN    = FilterStrategy("acorn")
+	FilterStrategyPathseer = FilterStrategy("pathseer")
 )
 
 // Distance is the algorithm for calculating vector distances.

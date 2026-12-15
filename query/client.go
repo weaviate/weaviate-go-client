@@ -150,6 +150,9 @@ type Request struct {
 	GroupBy                *GroupBy
 	SetSearch              func(*api.SearchRequest)
 	Label                  string
+
+	VectorIndexParams       *VectorIndexParams
+	TargetVectorIndexParams map[string]VectorIndexParams
 }
 
 func query(ctx context.Context, t internal.Transport, r Request) (*Result, error) {
@@ -318,6 +321,14 @@ func (r *Request) Marshal() *api.SearchRequest {
 		ReturnMetadata:   api.ReturnMetadata(r.ReturnMetadata),
 		ReturnProperties: marshalReturnProperties(r.ReturnProperties, r.ReturnNestedProperties),
 		ReturnReferences: marshalReturnReferences(r.ReturnReferences),
+
+		TargetVectorIndexParams: internal.MakeMap[string, api.VectorIndexParams](len(r.TargetVectorIndexParams)),
+	}
+	if r.VectorIndexParams != nil {
+		req.VectorIndexParams = api.VectorIndexParams(*r.VectorIndexParams)
+	}
+	for target, p := range r.TargetVectorIndexParams {
+		req.TargetVectorIndexParams[target] = api.VectorIndexParams(p)
 	}
 
 	for i := range r.Sort {
