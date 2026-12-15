@@ -68,4 +68,5 @@ sed -i '' "s/^const clientVersion = \".*\"/const clientVersion = \"$TARGET_VERSI
 
 git commit -a -m "Release $TARGET_VERSION version"
 
-git tag -a "$TARGET_VERSION" -m "$TARGET_VERSION"
+# Only the Release workflow may create tags.
+echo "Merge this commit to v5 in a PR, wait for Tests on the merge commit, then run ./release $TARGET_VERSION"
