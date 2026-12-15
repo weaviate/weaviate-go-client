@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 )
@@ -107,6 +108,15 @@ func NewGRPC[Client any](conf GRPCConfig[Client]) (*GRPC[Client], error) {
 		channel: channel,
 		client:  client,
 	}, nil
+}
+
+// CheckHealth checks the endpoint's overall serving status on the same channel.
+func (c *GRPC[Client]) CheckHealth(ctx context.Context) (bool, error) {
+	reply, err := healthpb.NewHealthClient(c.channel).Check(ctx, &healthpb.HealthCheckRequest{})
+	if err != nil {
+		return false, fmt.Errorf("grpc health check: %w", err)
+	}
+	return reply.GetStatus() == healthpb.HealthCheckResponse_SERVING, nil
 }
 
 // Client returns the underlying client instance.
