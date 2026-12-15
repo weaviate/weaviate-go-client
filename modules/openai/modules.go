@@ -10,6 +10,7 @@ import (
 func init() {
 	modules.Register(*new(Text2Vec))
 	modules.Register(*new(Generative))
+	modules.Register(*new(Reranker))
 }
 
 // Text2Vec is a vectorizer for text properties based on the text2vec-openai module.
@@ -47,6 +48,17 @@ const (
 	TextModel = "text"
 	CodeModel = "code"
 )
+
+// Reranker configures the reranker-openai collection module.
+// Unset fields inherit the server defaults.
+type Reranker struct {
+	// BaseURL overrides the provider host.
+	BaseURL string `json:"baseURL,omitempty"`
+	// Model is the decision model name.
+	Model string `json:"model,omitempty"`
+}
+
+func (Reranker) Name() string { return "reranker-openai" }
 
 type Generative struct {
 	BaseURL          string   `json:"baseURL,omitempty"`

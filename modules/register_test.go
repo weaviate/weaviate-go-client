@@ -31,6 +31,7 @@ import (
 	"github.com/weaviate/weaviate-go-client/v6/modules/selfprovided"
 	"github.com/weaviate/weaviate-go-client/v6/modules/transformers"
 	"github.com/weaviate/weaviate-go-client/v6/modules/twelvelabs"
+	"github.com/weaviate/weaviate-go-client/v6/modules/typesafeai"
 	"github.com/weaviate/weaviate-go-client/v6/modules/voyageai"
 	"github.com/weaviate/weaviate-go-client/v6/modules/weaviate"
 	"github.com/weaviate/weaviate-go-client/v6/modules/xai"
@@ -1117,6 +1118,38 @@ func TestModules(t *testing.T) {
 			name:   "multi2vec-bind",
 			module: bind.Multi2Vec{},
 			conf:   map[string]any{},
+		},
+		{
+			name:   "reranker-openai",
+			module: openai.Reranker{},
+			conf:   map[string]any{},
+		},
+		{
+			name: "reranker-openai",
+			module: openai.Reranker{
+				BaseURL: "https://openai.example.com",
+				Model:   "custom-openai",
+			},
+			conf: map[string]any{
+				"baseURL": "https://openai.example.com",
+				"model":   "custom-openai",
+			},
+		},
+		{
+			name:   "reranker-typesafeai",
+			module: typesafeai.Reranker{},
+			conf:   map[string]any{},
+		},
+		{
+			name: "reranker-typesafeai",
+			module: typesafeai.Reranker{
+				BaseURL: "https://typesafe.example.com",
+				Model:   "custom-typesafeai",
+			},
+			conf: map[string]any{
+				"baseURL": "https://typesafe.example.com",
+				"model":   "custom-typesafeai",
+			},
 		},
 	}) {
 		t.Run(tt.name, func(t *testing.T) {
