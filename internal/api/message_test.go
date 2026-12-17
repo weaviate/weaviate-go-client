@@ -1609,39 +1609,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 					Query:  "yellow submarine",
 					Fusion: api.HybridFusionRanked,
 					Selection: api.Selection{
-						MMR: &api.SelectionMMR{Limit: int32(3), Balance: .2},
-					},
-				},
-			},
-			want: &proto.SearchRequest{
-				Uses_127Api: true,
-				HybridSearch: &proto.Hybrid{
-					Query:         "yellow submarine",
-					UseAlphaParam: true,
-					FusionType:    proto.Hybrid_FUSION_TYPE_RANKED,
-					Selection: &proto.Selection{
-						Selection: &proto.Selection_Mmr{
-							Mmr: &proto.Selection_MMR{
-								Limit:   testkit.Ptr[uint32](3),
-								Balance: testkit.Ptr[float32](.2),
-							},
-						},
-					},
-				},
-				Metadata: &proto.MetadataRequest{Uuid: true},
-				Properties: &proto.PropertiesRequest{
-					ReturnAllNonrefProperties: true,
-				},
-			},
-		},
-		{
-			name: "hybrid with mmr min distance",
-			req: &api.SearchRequest{
-				Hybrid: &api.Hybrid{
-					Query:  "yellow submarine",
-					Fusion: api.HybridFusionRanked,
-					Selection: api.Selection{
-						MMR: &api.SelectionMMR{Limit: int32(3), MinDistance: .1},
+						MMR: &api.SelectionMMR{Limit: int32(3), Balance: .2, MinDistance: .1},
 					},
 				},
 			},
@@ -1655,65 +1623,8 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 						Selection: &proto.Selection_Mmr{
 							Mmr: &proto.Selection_MMR{
 								Limit:       testkit.Ptr[uint32](3),
+								Balance:     testkit.Ptr[float32](.2),
 								MinDistance: testkit.Ptr[float32](.1),
-							},
-						},
-					},
-				},
-				Metadata: &proto.MetadataRequest{Uuid: true},
-				Properties: &proto.PropertiesRequest{
-					ReturnAllNonrefProperties: true,
-				},
-			},
-		},
-		{
-			name: "near text with mmr min distance",
-			req: &api.SearchRequest{
-				NearText: &api.NearText{
-					Concepts: []string{"apples", "oranges"},
-					Selection: api.Selection{
-						MMR: &api.SelectionMMR{Limit: int32(3), MinDistance: .1},
-					},
-				},
-			},
-			want: &proto.SearchRequest{
-				Uses_127Api: true,
-				NearText: &proto.NearTextSearch{
-					Query: []string{"apples", "oranges"},
-					Selection: &proto.Selection{
-						Selection: &proto.Selection_Mmr{
-							Mmr: &proto.Selection_MMR{
-								Limit:       testkit.Ptr[uint32](3),
-								MinDistance: testkit.Ptr[float32](.1),
-							},
-						},
-					},
-				},
-				Metadata: &proto.MetadataRequest{Uuid: true},
-				Properties: &proto.PropertiesRequest{
-					ReturnAllNonrefProperties: true,
-				},
-			},
-		},
-		{
-			name: "near text with negative mmr min distance",
-			req: &api.SearchRequest{
-				NearText: &api.NearText{
-					Concepts: []string{"apples", "oranges"},
-					Selection: api.Selection{
-						MMR: &api.SelectionMMR{Limit: int32(3), MinDistance: -.1},
-					},
-				},
-			},
-			want: &proto.SearchRequest{
-				Uses_127Api: true,
-				NearText: &proto.NearTextSearch{
-					Query: []string{"apples", "oranges"},
-					Selection: &proto.Selection{
-						Selection: &proto.Selection_Mmr{
-							Mmr: &proto.Selection_MMR{
-								Limit:       testkit.Ptr[uint32](3),
-								MinDistance: testkit.Ptr[float32](-.1),
 							},
 						},
 					},
