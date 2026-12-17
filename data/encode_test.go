@@ -2,10 +2,12 @@ package data_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/weaviate/weaviate-go-client/v6/data"
+	"github.com/weaviate/weaviate-go-client/v6/internal/api"
 	"github.com/weaviate/weaviate-go-client/v6/types"
 )
 
@@ -46,6 +48,53 @@ func TestEncode(t *testing.T) {
 		require.Error(t, err, "encode error")
 		require.Nil(t, song, "result map")
 	})
+}
+
+func TestEncodeObjectProperties(t *testing.T) {
+	type Brand struct {
+		Name   string `json:"name"`
+		Hidden string `json:"-"`
+	}
+	type Item struct {
+		Modified time.Time   `json:"modified"`
+		Parent   *string     `json:"parent"`
+		Note     *string     `json:"note"`
+		Brands   []Brand     `json:"brands"`
+		Dates    []time.Time `json:"dates"`
+	}
+	now := time.Date(2026, 12, 16, 8, 39, 53, 123, time.UTC)
+	parent := "root"
+	props, err := data.Encode(&Item{
+		Modified: now,
+		Parent:   &parent,
+		Brands:   []Brand{{Name: "one", Hidden: "ignored"}, {Name: "two"}},
+		Dates:    []time.Time{now},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{
+		"modified": now,
+		"parent":   parent,
+		"note":     nil,
+		"brands":   []map[string]any{{"name": "one"}, {"name": "two"}},
+		"dates":    []time.Time{now},
+	}, props)
+
+	req := api.InsertObjectsRequest{Objects: []api.BatchObject{{Properties: props}}}
+	msg, err := req.MarshalMessage()
+	require.NoError(t, err)
+	require.Len(t, msg.Objects, 1)
+	require.Len(t, msg.Objects[0].Properties.ObjectArrayProperties, 1)
+	assert.Len(t, msg.Objects[0].Properties.ObjectArrayProperties[0].Values, 2)
+}
+
+func TestEncodeCyclicObjectArray(t *testing.T) {
+	type Node struct {
+		Children []Node
+	}
+	nodes := make([]Node, 1)
+	nodes[0].Children = nodes
+	_, err := data.Encode(&nodes[0])
+	require.ErrorContains(t, err, "cyclic object property")
 }
 
 func TestMustEncode(t *testing.T) {
