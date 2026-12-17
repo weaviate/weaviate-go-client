@@ -229,7 +229,8 @@ func unmarshalQueryProfile(p *api.QueryProfile) Profile {
 }
 
 func marshalReturnProperties(properties []string, nested []NestedProperty) []api.ReturnProperty {
-	if len(properties)+len(nested) == 0 {
+	// A nil selection requests all properties. An explicit empty slice requests none.
+	if properties == nil && len(nested) == 0 {
 		return nil
 	}
 
