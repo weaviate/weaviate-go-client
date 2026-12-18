@@ -122,6 +122,29 @@ func TestOverAll(t *testing.T) {
 			},
 		},
 		{
+			name: "explicitly empty properties on objects and references",
+			nv: query.OverAll{
+				ReturnProperties: []string{},
+				ReturnReferences: []query.Reference{
+					{PropertyName: "artist", ReturnProperties: []string{}},
+					{PropertyName: "album"},
+				},
+			},
+			stubs: []testkit.Stub[api.SearchRequest, api.SearchResponse]{
+				{
+					Request: &api.SearchRequest{
+						RequestDefaults:  rd,
+						ReturnProperties: []api.ReturnProperty{},
+						ReturnReferences: []api.ReturnReference{
+							{PropertyName: "artist", ReturnProperties: []api.ReturnProperty{}},
+							{PropertyName: "album"},
+						},
+					},
+				},
+			},
+			want: &query.Result{},
+		},
+		{
 			name: "query profile",
 			nv: query.OverAll{
 				ReturnMetadata: query.ReturnMetadata{QueryProfile: true},
