@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"time"
 
@@ -349,6 +350,13 @@ func marshalObjectProperties(properties map[string]any, dest *proto.BatchObject_
 		case time.Time:
 			properties[name] = v.Format(TimeLayout)
 			continue
+		case map[string]any:
+			nested, err := normalizeObjectTimestamps(v, make(map[uintptr]bool))
+			if err != nil {
+				return err
+			}
+			properties[name] = nested
+			continue
 		case GeoCoordinates:
 			m := make(map[string]any)
 			if err := internal.Encode(v, m); err != nil {
@@ -472,6 +480,32 @@ func marshalObjectProperties(properties map[string]any, dest *proto.BatchObject_
 		dest.NonRefProperties = nonRef
 	}
 	return nil
+}
+
+// normalizeObjectTimestamps formats timestamps in ordinary object maps before
+// they are converted to protobuf Structs.
+func normalizeObjectTimestamps(properties map[string]any, visiting map[uintptr]bool) (map[string]any, error) {
+	id := reflect.ValueOf(properties).Pointer()
+	if visiting[id] {
+		return nil, errors.New("cyclic object property map")
+	}
+	visiting[id] = true
+	defer delete(visiting, id)
+
+	converted := maps.Clone(properties)
+	for name, value := range properties {
+		switch value := value.(type) {
+		case time.Time:
+			converted[name] = value.Format(TimeLayout)
+		case map[string]any:
+			nested, err := normalizeObjectTimestamps(value, visiting)
+			if err != nil {
+				return nil, err
+			}
+			converted[name] = nested
+		}
+	}
+	return converted, nil
 }
 
 func intArray[

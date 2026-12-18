@@ -32,12 +32,31 @@ func encodeProperties(v any, visiting map[any]bool) (map[string]any, error) {
 	visiting[v] = true
 	defer delete(visiting, v)
 
+	input := v
+	src := reflect.ValueOf(v)
+	var interfaces map[reflect.Value]bool
+	for src.Kind() == reflect.Pointer || src.Kind() == reflect.Interface {
+		if src.Kind() == reflect.Interface && !src.IsNil() {
+			if interfaces == nil {
+				interfaces = make(map[reflect.Value]bool)
+			}
+			if interfaces[src] {
+				return nil, fmt.Errorf("cyclic interface value of type %T", v)
+			}
+			interfaces[src] = true
+			// mapstructure unwraps pointers, but it needs the concrete value
+			// when a pointer leads to an interface.
+			input = src.Interface()
+		}
+		src = src.Elem()
+	}
+
 	m := make(map[string]any)
-	if err := internal.Encode(v, m); err != nil {
+	if err := internal.Encode(input, m); err != nil {
 		return nil, fmt.Errorf("encode: %w", err)
 	}
-	if _, custom := v.(internal.MapEncoder); !custom {
-		if err := normalizeFields(reflect.Indirect(reflect.ValueOf(v)), m, visiting); err != nil {
+	if _, custom := input.(internal.MapEncoder); !custom {
+		if err := normalizeFields(src, m, visiting); err != nil {
 			return nil, fmt.Errorf("encode: %w", err)
 		}
 	}

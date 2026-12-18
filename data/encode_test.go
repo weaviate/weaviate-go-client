@@ -87,6 +87,39 @@ func TestEncodeObjectProperties(t *testing.T) {
 	assert.Len(t, msg.Objects[0].Properties.ObjectArrayProperties[0].Values, 2)
 }
 
+func TestEncodeInterface(t *testing.T) {
+	type Item struct {
+		Modified time.Time `json:"modified"`
+		Note     *string   `json:"note"`
+	}
+
+	now := time.Date(2026, 12, 16, 8, 39, 53, 123, time.UTC)
+	note := "updated"
+	var item any = Item{Modified: now, Note: &note}
+	props, err := data.Encode(&item)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"modified": now, "note": note}, props)
+}
+
+func TestEncodeNestedTimestampForInsert(t *testing.T) {
+	type Details struct {
+		Modified time.Time `json:"modified"`
+	}
+	type Item struct {
+		Details Details `json:"details"`
+	}
+	now := time.Date(2026, 12, 16, 8, 39, 53, 123, time.UTC)
+	props, err := data.Encode(&Item{Details: Details{Modified: now}})
+	require.NoError(t, err)
+	req := api.InsertObjectsRequest{Objects: []api.BatchObject{{Properties: props}}}
+	msg, err := req.MarshalMessage()
+	require.NoError(t, err)
+	require.Len(t, msg.Objects, 1)
+	details := msg.Objects[0].Properties.NonRefProperties.Fields["details"].GetStructValue()
+	require.NotNil(t, details)
+	assert.Equal(t, now.Format(api.TimeLayout), details.Fields["modified"].GetStringValue())
+}
+
 func TestEncodeCyclicObjectArray(t *testing.T) {
 	type Node struct {
 		Children []Node
