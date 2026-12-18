@@ -37,8 +37,9 @@ func TestHybrid(t *testing.T) {
 				Alpha:             new(float32(0.44)),
 				Fusion:            query.HybridFusionRelativeScore,
 				Selection: query.SelectionMMR(query.MMR{
-					Limit:   3,
-					Balance: .2,
+					Limit:       3,
+					Balance:     .2,
+					MinDistance: .1,
 				}),
 				NearText: &query.NearText{
 					Concepts: []string{"sea"},
@@ -59,8 +60,9 @@ func TestHybrid(t *testing.T) {
 							Fusion: api.HybridFusionRelativeScore,
 							Selection: api.Selection{
 								MMR: &api.SelectionMMR{
-									Limit:   3,
-									Balance: .2,
+									Limit:       3,
+									Balance:     .2,
+									MinDistance: .1,
 								},
 							},
 							NearText: &api.NearText{

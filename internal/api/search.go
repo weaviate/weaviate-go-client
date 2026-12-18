@@ -149,8 +149,9 @@ type (
 		MMR *SelectionMMR
 	}
 	SelectionMMR struct {
-		Limit   int32
-		Balance float32
+		Limit       int32
+		Balance     float32
+		MinDistance float32
 	}
 	VectorSimilarity struct {
 		Distance  *float64
@@ -907,8 +908,9 @@ func marshalSelection(req Selection) *proto.Selection {
 		return &proto.Selection{
 			Selection: &proto.Selection_Mmr{
 				Mmr: &proto.Selection_MMR{
-					Limit:   nilPresent(uint32(mmr.Limit), mmr.Limit > 0),
-					Balance: nilPresent(mmr.Balance, mmr.Balance > 0),
+					Limit:       nilPresent(uint32(mmr.Limit), mmr.Limit > 0),
+					Balance:     nilPresent(mmr.Balance, mmr.Balance > 0),
+					MinDistance: nilPresent(mmr.MinDistance, mmr.MinDistance != 0),
 				},
 			},
 		}

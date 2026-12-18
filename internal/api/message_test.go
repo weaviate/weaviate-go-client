@@ -1609,7 +1609,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 					Query:  "yellow submarine",
 					Fusion: api.HybridFusionRanked,
 					Selection: api.Selection{
-						MMR: &api.SelectionMMR{Limit: int32(3), Balance: .2},
+						MMR: &api.SelectionMMR{Limit: int32(3), Balance: .2, MinDistance: .1},
 					},
 				},
 			},
@@ -1622,8 +1622,9 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 					Selection: &proto.Selection{
 						Selection: &proto.Selection_Mmr{
 							Mmr: &proto.Selection_MMR{
-								Limit:   testkit.Ptr[uint32](3),
-								Balance: testkit.Ptr[float32](.2),
+								Limit:       testkit.Ptr[uint32](3),
+								Balance:     testkit.Ptr[float32](.2),
+								MinDistance: testkit.Ptr[float32](.1),
 							},
 						},
 					},
