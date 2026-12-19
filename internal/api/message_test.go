@@ -134,7 +134,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 						{
 							Target:   []string{"release_date"},
 							Operator: api.FilterOperatorLessThanEqual,
-							Value:    testkit.Now,
+							Value:    testkit.Now.Add(time.Microsecond),
 						},
 						{
 							Target:   []string{"recommended"},
@@ -196,7 +196,7 @@ func TestSearchRequest_MarshalMessage(t *testing.T) {
 						{
 							Target:    propertyTarget("release_date"),
 							Operator:  proto.Filters_OPERATOR_LESS_THAN_EQUAL,
-							TestValue: &proto.Filters_ValueText{ValueText: testkit.Now.Format(api.TimeLayout)},
+							TestValue: &proto.Filters_ValueText{ValueText: "2006-05-04T03:02:01.000001Z"},
 						},
 						{
 							Target:   propertyTarget("recommended"),
@@ -2196,7 +2196,7 @@ func TestInsertObjectsRequest_MarshalMessage(t *testing.T) {
 							"artist":       "Angine de Poitrine",
 							"title":        "Mata Zyklek",
 							"spotify":      testkit.UUID,
-							"release_date": testkit.Now,
+							"release_date": testkit.Now.Add(123456789 * time.Nanosecond),
 							"location": api.GeoCoordinates{
 								Latitude:  -37.815389,
 								Longitude: 144.970806,
@@ -2217,7 +2217,7 @@ func TestInsertObjectsRequest_MarshalMessage(t *testing.T) {
 								"artist":       "Angine de Poitrine",
 								"title":        "Mata Zyklek",
 								"spotify":      testkit.UUID.String(),
-								"release_date": testkit.Now.Format(api.TimeLayout),
+								"release_date": "2006-05-04T03:02:01.123456789Z",
 								"location": map[string]any{
 									"latitude":  float32(-37.815389),
 									"longitude": float32(144.970806),
@@ -2525,7 +2525,7 @@ func TestInsertObjectsRequest_MarshalMessage(t *testing.T) {
 					{
 						UUID: testkit.UUID,
 						Properties: map[string]any{
-							"release_date": []time.Time{testkit.Now},
+							"release_date": []time.Time{testkit.Now, testkit.Now.Add(time.Millisecond)},
 						},
 					},
 				},
@@ -2541,7 +2541,7 @@ func TestInsertObjectsRequest_MarshalMessage(t *testing.T) {
 							TextArrayProperties: []*proto.TextArrayProperties{
 								{
 									PropName: "release_date",
-									Values:   []string{testkit.Now.Format(api.TimeLayout)},
+									Values:   []string{"2006-05-04T03:02:01Z", "2006-05-04T03:02:01.001Z"},
 								},
 							},
 						},

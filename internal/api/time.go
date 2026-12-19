@@ -2,8 +2,8 @@ package api
 
 import "time"
 
-// TimeLayout used in the Weaviate server.
-const TimeLayout = time.RFC3339
+// TimeLayout preserves fractional seconds in properties and filter values.
+const TimeLayout = time.RFC3339Nano
 
 // timeFromString parses a timestamp formatted in [TimeLayout].
 func timeFromString(s string) (time.Time, error) {
