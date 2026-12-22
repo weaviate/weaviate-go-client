@@ -301,6 +301,9 @@ func (e *endpoint) Body() any         { return e.body }
 type gRPCFunc func(ctx context.Context, rpc transports.RPC[proto.WeaviateClient]) error
 
 func (gRPCFunc) Client() proto.WeaviateClient { return nil }
+func (gRPCFunc) CheckHealth(context.Context) (bool, error) {
+	panic("unexpected health check")
+}
 func (f gRPCFunc) Do(ctx context.Context, rpc transports.RPC[proto.WeaviateClient]) error {
 	return f(ctx, rpc)
 }

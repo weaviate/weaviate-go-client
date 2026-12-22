@@ -37,7 +37,7 @@ type Config struct {
 // Timeout sets client-side timeouts.
 type Timeout struct {
 	// Timeout for REST requests using HTTP GET or HEAD methods,
-	// and gRPC requests using [WeaviateClient.Search],
+	// and gRPC health checks or requests using [WeaviateClient.Search],
 	// [WeaviateClient.Aggregate], or [WeaviateClient.TenantsGet] methods.
 	Read time.Duration
 
@@ -124,8 +124,22 @@ func newTransport(ctx context.Context, conf Config) (StreamingTransport, error) 
 	}, nil
 }
 
+// GRPCHealthRequest checks the standard health service on the gRPC channel.
+type GRPCHealthRequest struct{}
+
 func (t *transport) Do(ctx context.Context, req any, dest any) error {
 	switch req := req.(type) {
+	case GRPCHealthRequest:
+		dev.AssertType[*bool](dest, "dest")
+		ctx, cancel := context.WithTimeout(ctx, t.timeout.Read)
+		defer cancel()
+
+		ready, err := t.gRPC.CheckHealth(ctx)
+		if err != nil {
+			return err
+		}
+		*dest.(*bool) = ready
+		return nil
 	case transports.Endpoint:
 
 		var timeout time.Duration
@@ -239,6 +253,7 @@ type transport struct {
 	// Transport for servicing gRPC requests.
 	gRPC interface {
 		Client() proto.WeaviateClient
+		CheckHealth(context.Context) (bool, error)
 		Do(context.Context, transports.RPC[proto.WeaviateClient]) error
 	}
 
