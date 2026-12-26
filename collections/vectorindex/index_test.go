@@ -178,3 +178,24 @@ func TestIndex(t *testing.T) {
 		})
 	}
 }
+
+func TestHNSWDecodeDisabledMultiVector(t *testing.T) {
+	conf := map[string]any{
+		"distance": vectorindex.DistanceCosine,
+		"multivector": map[string]any{
+			"enabled":     false,
+			"aggregation": "maxSim",
+		},
+	}
+
+	module, err := vectorindex.Registry.Decode("hnsw", conf)
+	require.NoError(t, err, "decode")
+
+	hnsw, ok := module.(vectorindex.HNSW)
+	require.True(t, ok, "expected HNSW")
+	assert.Nil(t, hnsw.MultiVector, "disabled multivector should decode as nil")
+
+	encoded, err := vectorindex.Registry.Encode(hnsw)
+	require.NoError(t, err, "encode")
+	assert.NotContains(t, encoded, "multivector", "disabled multivector should not be re-encoded as enabled")
+}

@@ -150,23 +150,25 @@ func (hnsw *HNSW) DecodeMap(m map[string]any) error {
 
 	var multivector *MultiVector
 	if mv := dest.MultiVector; mv != nil {
-		multivector = &MultiVector{}
-		if aggregation, ok := mv["aggregation"]; ok {
-			switch aggregation := aggregation.(type) {
-			case string:
-				multivector.Aggregation = Aggregation(aggregation)
-			case Aggregation:
-				multivector.Aggregation = aggregation
-			}
-		}
-
-		if key, ok := encoderRegistry.Find(mv); ok {
-			if conf, ok := mv[key].(map[string]any); ok {
-				enc, err := encoderRegistry.Decode(key, conf)
-				if err != nil {
-					return err
+		if enabled, ok := mv["enabled"].(bool); !ok || enabled {
+			multivector = &MultiVector{}
+			if aggregation, ok := mv["aggregation"]; ok {
+				switch aggregation := aggregation.(type) {
+				case string:
+					multivector.Aggregation = Aggregation(aggregation)
+				case Aggregation:
+					multivector.Aggregation = aggregation
 				}
-				multivector.Encoder = enc
+			}
+
+			if key, ok := encoderRegistry.Find(mv); ok {
+				if conf, ok := mv[key].(map[string]any); ok {
+					enc, err := encoderRegistry.Decode(key, conf)
+					if err != nil {
+						return err
+					}
+					multivector.Encoder = enc
+				}
 			}
 		}
 	}
