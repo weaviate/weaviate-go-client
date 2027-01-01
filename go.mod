@@ -6,7 +6,7 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/google/uuid v1.6.0
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0
-	github.com/oapi-codegen/runtime v1.9.1
+	github.com/oapi-codegen/runtime v1.10.1
 	github.com/oasdiff/yaml v0.1.3
 	github.com/stretchr/testify v1.12.1
 	github.com/weaviate/weaviate/grpc/generated/protocol v0.0.0-20261216154626-7e47152f74d9
