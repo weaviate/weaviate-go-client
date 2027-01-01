@@ -10,7 +10,7 @@ require (
 	github.com/oasdiff/yaml v0.1.3
 	github.com/stretchr/testify v1.12.1
 	github.com/weaviate/weaviate/grpc/generated/protocol v0.0.0-20261216154626-7e47152f74d9
-	golang.org/x/oauth2 v0.36.0
+	golang.org/x/oauth2 v0.38.0
 	google.golang.org/api v0.282.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
