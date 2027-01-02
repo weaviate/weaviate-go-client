@@ -63,13 +63,16 @@ func DecodeGrouped[P any](r *GroupByResult, dest *[]GroupObject[P]) (map[string]
 }
 
 // decode map[string]any properties into [query.Object.Properties] of arbitrary type P.
-// The dest object will have the same UUID, CreatedAt, LastUpdatedAt, and Metadata as src.
+// The dest object retains the remaining fields from src.
 func decode[P any](src *Object[map[string]any], dest *Object[P]) error {
 	err := internal.Decode(src.Properties, &dest.Properties)
 	if err != nil {
 		return fmt.Errorf("decode: %w", err)
 	}
 	dest.UUID = src.UUID
+	dest.Collection = src.Collection
+	dest.Vectors = src.Vectors
+	dest.References = src.References
 	dest.CreatedAt = src.CreatedAt
 	dest.LastUpdatedAt = src.LastUpdatedAt
 	dest.Metadata = src.Metadata

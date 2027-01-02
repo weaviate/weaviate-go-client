@@ -224,3 +224,65 @@ func TestDecodeGrouped(t *testing.T) {
 		require.NotPanics(t, func() { query.DecodeGrouped[Song](&r, nil) })
 	})
 }
+
+func TestDecodePreservesReturnedObjectFields(t *testing.T) {
+	type Properties struct {
+		Title string `json:"title"`
+	}
+	src := query.UnmarshalObject(&api.Object{
+		Collection: "Songs",
+		Properties: map[string]any{"title": "A song"},
+		Metadata: api.ObjectMetadata{
+			UUID:      testkit.UUID,
+			CreatedAt: &testkit.Now,
+			Distance:  testkit.Ptr[float32](.22),
+			Vectors:   api.Vectors{"embedding": {Name: "embedding", Single: []float32{1, 2}}},
+		},
+		References: map[string][]api.Object{"artist": {{Collection: "Artists", Properties: map[string]any{"name": "A musician"}}}},
+	})
+	check := func(t *testing.T, got query.Object[Properties], want query.Object[map[string]any]) {
+		t.Helper()
+		assert.Equal(t, want.Collection, got.Collection)
+		assert.Equal(t, want.Vectors, got.Vectors)
+		assert.Equal(t, want.References, got.References)
+		assert.Equal(t, want.UUID, got.UUID)
+		assert.Equal(t, want.CreatedAt, got.CreatedAt)
+		assert.Equal(t, want.Metadata, got.Metadata)
+		assert.Equal(t, want.Properties["title"], got.Properties.Title)
+	}
+	t.Run("ungrouped", func(t *testing.T) {
+		var dest []query.Object[Properties]
+		r := query.Result{Objects: []query.Object[map[string]any]{src}}
+		require.NoError(t, query.Decode(&r, &dest))
+		require.Len(t, dest, 1)
+		check(t, dest[0], src)
+
+		cleared := src
+		cleared.Collection, cleared.Vectors, cleared.References = "", nil, nil
+		r.Objects[0] = cleared
+		require.NoError(t, query.Decode(&r, &dest))
+		check(t, dest[0], cleared)
+	})
+	t.Run("grouped", func(t *testing.T) {
+		var dest []query.GroupObject[Properties]
+		r := query.GroupByResult{
+			Objects: make([]query.GroupObject[map[string]any], 1),
+			Groups:  map[string]query.Group[map[string]any]{"group": {Name: "group", Size: 1, Objects: []query.GroupObject[map[string]any]{{Object: src}}}},
+		}
+		groups, err := query.DecodeGrouped(&r, &dest)
+		require.NoError(t, err)
+		require.Len(t, groups["group"].Objects, 1)
+		check(t, groups["group"].Objects[0].Object, src)
+		assert.Equal(t, "group", dest[0].BelongsToGroup)
+
+		cleared := src
+		cleared.Collection, cleared.Vectors, cleared.References = "", nil, nil
+		group := r.Groups["group"]
+		group.Objects[0].Object = cleared
+		r.Groups["group"] = group
+		groups, err = query.DecodeGrouped(&r, &dest)
+		require.NoError(t, err)
+		check(t, groups["group"].Objects[0].Object, cleared)
+		assert.Equal(t, "group", dest[0].BelongsToGroup)
+	})
+}
