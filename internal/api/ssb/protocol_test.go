@@ -182,6 +182,91 @@ func TestClient(t *testing.T) {
 	require.LessOrEqual(t, fail, int(float64(seen)*.25), "under 25% of submitted tasks fail")
 }
 
+type delayedTransport struct {
+	*Transport
+	release  chan struct{}
+	prepared chan struct{}
+}
+
+func (t *delayedTransport) NewStream(ctx context.Context) (ssb.Stream, error) {
+	select {
+	case <-t.release:
+		return &delayedStream{ctx: ctx}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (t *delayedTransport) Prepare(data ssb.Data) (any, error) {
+	v, err := t.Transport.Prepare(data)
+	if t.prepared != nil {
+		t.prepared <- struct{}{}
+	}
+	return v, err
+}
+
+type delayedStream struct{ ctx context.Context }
+
+func (s *delayedStream) Send(any) error { return nil }
+func (s *delayedStream) Recv() (ssb.Event, error) {
+	<-s.ctx.Done()
+	return ssb.Event{}, s.ctx.Err()
+}
+func (s *delayedStream) Close() error { return nil }
+
+func TestAddCanceledBeforeEnqueueReleasesReservation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	release := make(chan struct{})
+	sim := &Simulation{T: t, MessageCap: 10}
+	transport := &delayedTransport{Transport: &Transport{Simulation: sim}, release: release}
+	c := ssb.NewClient(ssb.ClientConfig{
+		Context: ctx, Transport: transport,
+		QueueSize: 1, BatchSize: 10,
+		Reconnect: ssb.ReconnectPolicy{Limit: 1, DelayFunc: func(int) time.Duration { return 0 }},
+	})
+
+	first := ssb.Data{Object: &api.BatchObject{UUID: uuid.New()}}
+	accepted, err := c.Add(ctx, first)
+	require.NoError(t, err)
+
+	data := ssb.Data{Object: &api.BatchObject{UUID: uuid.New()}}
+	addCtx, cancelAdd := context.WithCancel(ctx)
+	transport.prepared = make(chan struct{})
+	type addResult struct {
+		task *ssb.Task
+		err  error
+	}
+	result := make(chan addResult, 1)
+	go func() {
+		task, err := c.Add(addCtx, data)
+		result <- addResult{task, err}
+	}()
+	<-transport.prepared
+	cancelAdd()
+	got := <-result
+	require.Nil(t, got.task)
+	require.ErrorIs(t, got.err, context.Canceled)
+	transport.prepared = nil
+
+	// The stream cannot consume the full queue until its connection is released.
+	close(release)
+	retryCtx, cancelRetry := context.WithTimeout(ctx, time.Second)
+	defer cancelRetry()
+	retried, err := c.Add(retryCtx, data)
+	require.NoError(t, err)
+	require.NotNil(t, retried)
+	duplicate, err := c.Add(ctx, data)
+	require.ErrorIs(t, err, ssb.ErrDuplicatedTask)
+	require.Same(t, retried, duplicate)
+	duplicate, err = c.Add(ctx, first)
+	require.ErrorIs(t, err, ssb.ErrDuplicatedTask)
+	require.Same(t, accepted, duplicate)
+
+	cancel()
+	require.ErrorIs(t, c.Close(), context.Canceled)
+}
+
 type (
 	Batch struct {
 		*Simulation
