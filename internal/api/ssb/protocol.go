@@ -85,12 +85,14 @@ func (c *Client) Add(ctx context.Context, d Data) (*Task, error) {
 	return nil, context.Canceled
 }
 
+type taskError struct{ err error }
+
 type Task struct {
 	id    string
 	value any
 
 	retries atomic.Uint32
-	err     atomic.Value
+	err     atomic.Pointer[taskError]
 
 	live atomic.Bool
 	done chan struct{}
@@ -100,7 +102,7 @@ func (t *Task) ID() string            { return t.id }
 func (t *Task) Done() <-chan struct{} { return t.done }
 func (t *Task) Err() error {
 	if err := t.err.Load(); err != nil {
-		return err.(error)
+		return err.err
 	}
 	return nil
 }
@@ -256,15 +258,13 @@ func (s *state) await(ctx context.Context, permissions permissionFlags) error {
 
 // retry sets the error and increments retry count.
 func (t *Task) retry(err error) {
-	t.err.Store(err)
+	t.err.Store(&taskError{err: err})
 	t.retries.Add(1)
 }
 
 // complete sets the error and closes the done channel.
 func (t *Task) complete(err error) {
-	if err != nil {
-		t.err.Store(err)
-	}
+	t.err.Store(&taskError{err: err})
 	close(t.done)
 }
 
