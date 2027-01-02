@@ -82,6 +82,7 @@ func (c *Client) Add(ctx context.Context, d Data) (*Task, error) {
 	case <-ctx.Done():
 	case <-c.ctx.Done():
 	}
+	c.wip.remove(t)
 	return nil, context.Canceled
 }
 
